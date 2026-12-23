@@ -3,7 +3,7 @@ import { viewerHtml } from "truecanvas/share";
 import { accessCookie, checkPassword, hashPassword, hasAccess, isStudio } from "./auth";
 import type { ReviewEnv } from "./env";
 import { brand, esc, home, json, notFound, page } from "./http";
-import { isLiveHost, liveHome, liveUrl, serveLive, sessionUrl, typeOf } from "./live";
+import { isLiveHost, liveHome, liveUrl, serveLive, typeOf } from "./live";
 import { createInvite, isEmail, isInvited, listInvites, normalEmail, removeInvite } from "./people";
 import { authHandler, signInOn, viewerOf, type Viewer } from "./session";
 import { sendInvitation, signedIn, signInPage, signOutForm } from "./signin";
@@ -50,19 +50,18 @@ import {
  *   /api/shares/<slug>/versions       studio: publish a version
  *   /api/shares/<slug>/comments       studio: comments sync
  *   /api/shares/<slug>/invites        studio: invite people to a link, list or remove them
- *   /api/shares/<slug>/room           studio: the link's room (WebSocket), as a live session's host
+ *   /api/shares/<slug>/room           studio: who's in the link's room
  *   /api/auth/...                     sign-in (Better Auth): email links, sessions
  *   /signin, /continue, /i/<token>    signing in, by email link or invitation (signin.ts)
  *   /members, /links                  the studio's members and links
  *   /s/<slug>/...                     clients: viewer, frames, password, comments, room
  *   <key>-<version><LIVE_HOST_SUFFIX> clients: a version's live site
- *   <key>-session<LIVE_HOST_SUFFIX>   clients: the studio's app, during a live session
  */
 
 export { Room } from "./room";
 
 /** What this site can do beyond the original API. Truecanvas checks it before using them. */
-const features = (env: ReviewEnv) => ["live-url", "room", "batch", "thumbs", ...(env.LIVE_HOST_SUFFIX ? ["live-files", "live-blobs", "session"] : []), ...(signInOn(env) ? ["access", "invites"] : [])];
+const features = (env: ReviewEnv) => ["live-url", "room", "batch", "thumbs", ...(env.LIVE_HOST_SUFFIX ? ["live-files", "live-blobs"] : []), ...(signInOn(env) ? ["access", "invites"] : [])];
 
 export default {
   async fetch(req: Request, env: ReviewEnv): Promise<Response> {
@@ -122,14 +121,8 @@ async function api(req: Request, env: ReviewEnv, parts: string[]): Promise<Respo
   const light = ["PUT files", "PUT live/files", "POST live/manifest", "PUT live/blobs", "POST files/batch", "GET assets"].includes(route);
   const share = light ? await getShareLite(env, parts[0]) : await getShare(env, parts[0]);
   if (!share) return notFound();
-  // the link's room: Truecanvas joins it as the live session's host, or reads who's there
-  if (parts[1] === "room" && parts.length === 2 && req.method === "GET") {
-    if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return json(await roomState(env, share.slug));
-    const q = new URL(req.url).searchParams;
-    const host = q.get("host") === "1";
-    if (host && !env.LIVE_HOST_SUFFIX) return json({ error: "This review site doesn't host live sessions (LIVE_HOST_SUFFIX isn't set)." }, 400);
-    return joinRoom(env, share.slug, { name: q.get("name") || brand(env).name || "Studio", kind: "studio", route: q.get("route") ?? undefined }, host);
-  }
+  // the link's room: who's looking at it now
+  if (parts[1] === "room" && parts.length === 2 && req.method === "GET") return json(await roomState(env, share.slug));
   // /invites/<email>: one invitation
   if (parts[1] === "invites" && parts.length === 3 && req.method === "DELETE") {
     return (await removeInvite(env, share.slug, parts[2])) ? json({ ok: true }) : notFound();
@@ -342,7 +335,7 @@ async function link(req: Request, env: ReviewEnv, slug: string, path: string[]):
     if (from && from !== new URL(req.url).origin) return notFound();
     const viewer = gate.viewer ?? (await viewerOf(req, env));
     const typed = (new URL(req.url).searchParams.get("name") ?? "").trim().slice(0, 60);
-    return joinRoom(env, slug, viewer ? { name: viewer.name, kind: viewer.member ? "studio" : "client" } : { name: typed || "Guest", kind: "client" }, false);
+    return joinRoom(env, slug, viewer ? { name: viewer.name, kind: viewer.member ? "studio" : "client" } : { name: typed || "Guest", kind: "client" });
   }
 
   if (path[0] === "v" && path.length >= 4) {
@@ -448,7 +441,6 @@ function manifest(req: Request, env: ReviewEnv, share: Share, wanted: string | n
   const versions = [...share.versions].sort((a, b) => b.createdAt - a.createdAt);
   const current = versions.find((v) => v.id === wanted) ?? versions[0];
   const live = liveUrl(env, req, share, current);
-  const session = sessionUrl(env, req, share);
   return {
     format: 1,
     project: share.project,
@@ -461,9 +453,8 @@ function manifest(req: Request, env: ReviewEnv, share: Share, wanted: string | n
     brand: brand(env),
     comments: true,
     ...(live ? { live: { url: live } } : {}),
-    // the link's room (presence, real-time comments), and where a live session serves the studio's app
+    // the link's room (presence, real-time comments)
     room: true,
-    ...(session ? { session: { url: session } } : {}),
     // who's looking: their comments carry this name. `signIn`: the site has sign-in (for a "Sign in" link)
     viewer: viewer ? { name: viewer.name, email: viewer.email, studio: viewer.member } : null,
     signIn: signInOn(env),

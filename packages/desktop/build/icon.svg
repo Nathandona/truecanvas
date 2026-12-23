@@ -1,12 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9466"/><stop offset="1" stop-color="#ea6a3c"/></linearGradient>
-    <linearGradient id="hl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".08" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity=".22"/></filter>
-  </defs>
-  <g filter="url(#sh)">
-    <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#bg)"/>
-    <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#hl)"/>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="#fafafa"/>
+  <rect x="103" y="103" width="818" height="818" rx="187" fill="none" stroke="#1c1917" stroke-opacity=".12" stroke-width="6"/>
+  <g transform="translate(217.6 217.6) scale(2.3)" stroke-width="3" stroke-linejoin="round">
+    <path fill="#1c1917" stroke="#1c1917" d="M86.34 30.36L102.19 14.51A36.50 36.50 0 0 1 153.81 14.51L170.49 31.19C162.66 48.71 150.80 62.20 137.11 73.86C123.58 55.96 108.06 40.07 86.34 30.36ZM225.64 86.34L241.49 102.19A36.50 36.50 0 0 1 241.49 153.81L224.81 170.49C207.29 162.66 193.80 150.80 182.14 137.11C200.04 123.58 215.93 108.06 225.64 86.34ZM31.19 85.51C48.71 93.34 62.20 105.20 73.86 118.89C55.96 132.42 40.07 147.94 30.36 169.66L14.51 153.81A36.50 36.50 0 0 1 14.51 102.19ZM81.31 128.16C92.09 142.32 101.58 157.77 111.85 172.44C97.55 184.38 85.13 198.19 77.03 216.33L38.84 178.14C48.36 156.85 63.83 141.51 81.31 128.16ZM118.89 182.14C132.42 200.04 147.94 215.93 169.66 225.64L153.81 241.49A36.50 36.50 0 0 1 102.19 241.49L85.51 224.81C93.34 207.29 105.20 193.80 118.89 182.14Z"/>
+    <path fill="#f2774a" stroke="#f2774a" d="M178.97 39.67L217.16 77.86C205.93 102.98 186.41 119.82 165.10 134.86C178.73 153.00 194.36 169.15 216.33 178.97L178.14 217.16C113.97 188.47 103.85 105.72 39.67 77.03L77.86 38.84C102.98 50.07 119.82 69.59 134.86 90.90C153.00 77.27 169.15 61.64 178.97 39.67Z"/>
   </g>
-  <path fill="#f6f5f1" fill-rule="evenodd" d="M236 236h552v168H236z M428 316h168v472H428z"/>
 </svg>

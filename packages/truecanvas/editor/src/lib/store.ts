@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { fromServer, scopeDoc, unscopeCommand } from "./scope";
-import { api, type PageReview, type PullRequest, type CommentThread, type FrameChange, type GitStatus, type TokenData, type Presence, type AgentInfo, type CanvasDoc, type CanvasFrame, type CanvasNode, type Command, type ComponentSpec, type DarkMode, type FeedEntry, type RoomPerson, type SessionState } from "./api";
+import { api, type PageReview, type PullRequest, type CommentThread, type FrameChange, type GitStatus, type TokenData, type Presence, type AgentInfo, type CanvasDoc, type CanvasFrame, type CanvasNode, type Command, type ComponentSpec, type DarkMode, type FeedEntry } from "./api";
 
 export type Tool = "select" | "frame" | "hand" | "interact" | "comment";
 export type ThemeMode = "system" | "light" | "dark";
@@ -70,11 +70,7 @@ interface State {
   componentsDir: string;
   /** Create / New component dialog */
   componentDialog: { from: string | null } | null;
-  /** the Libraries dialog (icon sets, shadcn/ui) and its tab */
-  libraryDialog: { tab: "icons" | "shadcn" } | null;
   shareDialog: boolean;
-  /** the Shot dialog, open on a frame */
-  shotDialog: { frame: string } | null;
   /** where a layer dragged in the layers tree would land */
   layerDrop: { id: string; where: "before" | "after" | "inside" } | null;
   mcpUrl: string;
@@ -103,10 +99,13 @@ interface State {
   camera: Camera;
   canvasTheme: ThemeMode;
   uiTheme: ThemeMode;
+  /** frames hold still on their final state; only the one being played or used runs */
   motionPaused: boolean;
   /** frame being played: one screen tall, scrolling inside, so scroll animations run */
   playing: string | null;
   deviceChrome: boolean;
+  /** frames of the change under the pointer in the changes panel, outlined on the canvas */
+  reached: string[];
   leftTab: "layers" | "components";
   rightTab: "design" | "comments" | "agent";
   expanded: Set<string>;
@@ -114,10 +113,6 @@ interface State {
   flashes: Flash[];
   /** live agent cursors, by MCP session */
   presence: Record<string, Presence>;
-  /** live sessions on share links, by canvas */
-  sessions: Record<string, SessionState>;
-  /** people in a live session's room (clients, other studio members), by id, with their cursor */
-  roomPeople: Record<string, RoomPerson & { canvas: string; x: number | null; y: number | null }>;
   pages: { name: string; frames: number }[];
   /** layer keys (path + name) hidden / locked in the editor only */
   hidden: Set<string>;
@@ -193,9 +188,7 @@ export const useStore = create<State & Actions>((set, get) => ({
   projectName: "",
   componentsDir: "components",
   componentDialog: null,
-  libraryDialog: null,
   shareDialog: false,
-  shotDialog: null,
   layerDrop: null,
   mcpUrl: "",
   darkMode: { strategy: "class", value: "dark" },
@@ -220,17 +213,16 @@ export const useStore = create<State & Actions>((set, get) => ({
   camera: { x: 0, y: 0, zoom: 1 },
   canvasTheme: stored<ThemeMode>("tc:canvasTheme", "system"),
   uiTheme: stored<ThemeMode>("tc:uiTheme", "system"),
-  motionPaused: stored<boolean>("tc:motionPaused", false),
+  motionPaused: stored<boolean>("tc:framesStill", true),
   playing: null,
   deviceChrome: stored<boolean>("tc:deviceChrome", true),
+  reached: [],
   leftTab: "layers",
   rightTab: "design",
   expanded: new Set(),
   toasts: [],
   flashes: [],
   presence: {},
-  sessions: {},
-  roomPeople: {},
   pages: [],
   hidden: new Set(),
   locked: new Set(),
@@ -269,12 +261,16 @@ export const useStore = create<State & Actions>((set, get) => ({
     const index = buildIndex(doc);
     // Keep selection when ids survive; otherwise follow the same tree paths.
     const prevIndex = prev.index;
+    let byPath: Map<string, string> | null = null;
     const remap = (id: string) => {
       if (index.has(id)) return id;
       const old = prevIndex.get(id);
       if (!old) return null;
-      for (const [nid, e] of index) if (e.node.path.join(".") === old.node.path.join(".") && e.node.name === old.node.name) return nid;
-      return null;
+      if (!byPath) {
+        byPath = new Map();
+        for (const [nid, e] of index) if (!byPath.has(layerKey(e.node))) byPath.set(layerKey(e.node), nid);
+      }
+      return byPath.get(layerKey(old.node)) ?? null;
     };
     const selection = prev.selection.map(remap).filter(Boolean) as string[];
     set({ doc, index, selection, hover: prev.hover && index.has(prev.hover) ? prev.hover : null });
@@ -289,12 +285,7 @@ export const useStore = create<State & Actions>((set, get) => ({
         const entry = index.get(id);
         if (!entry) continue;
         nextExpanded.add(entry.frame.id);
-        // expand ancestors
-        let path = entry.node.path.slice(0, -1);
-        while (path.length > 1) {
-          for (const [nid, e] of index) if (e.node.path.join(".") === path.join(".")) nextExpanded.add(nid);
-          path = path.slice(0, -1);
-        }
+        for (let p = entry.parent; p; p = index.get(p.id)?.parent ?? null) nextExpanded.add(p.id);
       }
     }
     set({ selection: ids, expanded: nextExpanded, editingText: null });

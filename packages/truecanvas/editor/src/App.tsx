@@ -1,6 +1,6 @@
-import { useEffect } from "react";
-import { AlertCircle, LoaderCircle, RefreshCw } from "lucide-react";
-import { api, subscribe, type RoomEvent, type ServerEvent } from "./lib/api";
+import { lazy, Suspense, useEffect } from "react";
+import { AlertCircle, LoaderCircle, RefreshCw } from "./components/icons";
+import { api, subscribe, type ServerEvent } from "./lib/api";
 import { useStore, agentLabel, type Camera } from "./lib/store";
 import { refreshRects } from "./lib/bridge";
 import { applyUiTheme, cachedHeights, cameraShowsFrames, revealOnCanvas, setCamera, startAutoFit } from "./lib/actions";
@@ -13,10 +13,9 @@ import { Toolbar } from "./components/Toolbar";
 import { CompareBar } from "./components/Compare";
 import { ReviewSheet } from "./components/GitPanel";
 import { ComponentDialog } from "./components/ComponentDialog";
-import { LibrariesDialog } from "./components/LibrariesDialog";
-import { ShareDialog } from "./components/ShareDialog";
-import { ShotDialog } from "./components/ShotDialog";
 import { fromServer } from "./lib/scope";
+
+const ShareDialog = lazy(() => import("./components/ShareDialog").then((m) => ({ default: m.ShareDialog })));
 
 let flashSeq = 0;
 
@@ -30,6 +29,7 @@ export function App() {
   const framework = useStore((s) => s.framework);
   const connected = useStore((s) => s.connected);
   const docError = useStore((s) => s.docError);
+  const sharing = useStore((s) => s.shareDialog);
 
   // boot
   useEffect(() => {
@@ -58,11 +58,12 @@ export function App() {
       loadGit(0);
       loadPr();
     })();
-    const gitPoll = setInterval(() => loadGit(0), 15000);
-    const prPoll = setInterval(() => loadPr(), 60000);
-    const onFocus = () => loadGit(0);
+    // nobody is looking at a hidden window: it catches up when it's shown again
+    const gitPoll = setInterval(() => !document.hidden && loadGit(0), 15000);
+    const prPoll = setInterval(() => !document.hidden && loadPr(), 60000);
+    const onFocus = () => !document.hidden && loadGit(0);
     window.addEventListener("focus", onFocus);
-    loadSessions();
+    document.addEventListener("visibilitychange", onFocus);
     const off = subscribe(
       onEvent,
       (c) => useStore.setState({ connected: c }),
@@ -75,7 +76,20 @@ export function App() {
       clearInterval(gitPoll);
       clearInterval(prPoll);
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
     };
+  }, []);
+
+  // in the projects window: say when something unsaved would be lost by unloading this tab
+  useEffect(() => {
+    if (window.parent === window) return;
+    let last = false;
+    return useStore.subscribe((s) => {
+      const busy = !!(s.commitTouched || s.draftComment || s.openThread || s.shareDialog || s.editingText || s.busy);
+      if (busy === last) return;
+      last = busy;
+      window.parent.postMessage({ type: "tc:busy", busy }, "*");
+    });
   }, []);
 
   // open canvas
@@ -120,6 +134,7 @@ export function App() {
     if (!appUrl) return;
     let stop = false;
     const check = async () => {
+      if (document.hidden) return void setTimeout(() => !stop && void check(), 5000);
       try {
         await fetch(appUrl, { mode: "no-cors", cache: "no-store" });
         if (useStore.getState().appStatus !== "up") useStore.setState({ appStatus: "up" });
@@ -168,9 +183,11 @@ export function App() {
         <CompareBar />
         <ReviewSheet />
         <ComponentDialog />
-        <LibrariesDialog />
-        <ShareDialog />
-        <ShotDialog />
+        {sharing && (
+          <Suspense fallback={null}>
+            <ShareDialog />
+          </Suspense>
+        )}
         <Toolbar />
         {appStatus === "starting" && (
           <div className="banner" role="status">
@@ -274,51 +291,11 @@ async function resync() {
   loadPages();
   loadComments();
   loadGit(0);
-  loadSessions();
-}
-
-/** Live sessions running when the editor opens (or reconnects). */
-export function loadSessions() {
-  void api
-    .sessions()
-    .then(({ sessions }) => useStore.setState({ sessions: Object.fromEntries(sessions.filter((x) => x.status !== "stopped").map((x) => [x.canvas, x])) }))
-    .catch(() => {});
-}
-
-/** A live session's room: who's in it, and where their cursors are. */
-function onRoom(canvas: string, e: RoomEvent) {
-  const people = { ...useStore.getState().roomPeople };
-  const me = useStore.getState().sessions[canvas]?.you;
-  if (e.t === "hello") {
-    for (const [id, p] of Object.entries(people)) if (p.canvas === canvas) delete people[id];
-    for (const p of e.people) if (p.id !== e.you.id) people[p.id] = { ...p, canvas, x: null, y: null };
-  } else if (e.t === "join") {
-    if (e.person.id !== me) people[e.person.id] = { ...e.person, canvas, x: null, y: null };
-  } else if (e.t === "leave") delete people[e.id];
-  else if (e.t === "cursor") {
-    const p = people[e.id];
-    if (!p) return;
-    people[e.id] = { ...p, x: e.x, y: e.y };
-  } else return;
-  useStore.setState({ roomPeople: people });
 }
 
 function onEvent(e: ServerEvent) {
   const s = useStore.getState();
   switch (e.type) {
-    case "session": {
-      const sessions = { ...s.sessions };
-      if (e.session.status === "stopped") {
-        delete sessions[e.session.canvas];
-        const people = Object.fromEntries(Object.entries(s.roomPeople).filter(([, p]) => p.canvas !== e.session.canvas));
-        useStore.setState({ sessions, roomPeople: people });
-        if (e.session.error) s.toast(e.session.error);
-      } else useStore.setState({ sessions: { ...sessions, [e.session.canvas]: e.session } });
-      break;
-    }
-    case "room":
-      onRoom(e.canvas, e.event);
-      break;
     case "comments":
       if (e.canvas === s.canvas) loadComments();
       break;
@@ -397,11 +374,6 @@ function onEvent(e: ServerEvent) {
         setTimeout(() => void refreshRects(), 900);
         setTimeout(() => useStore.setState({ flashes: useStore.getState().flashes.filter((f) => !added.includes(f)) }), 2800);
       }
-      break;
-    }
-    case "motion": {
-      if (e.canvas !== s.canvas) break;
-      void import("./lib/actions").then((a) => (e.action === "replay" ? a.replayFrame(e.frame) : a.playFrame(e.action === "play" ? e.frame : null)));
       break;
     }
     case "focus":

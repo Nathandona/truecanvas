@@ -30,7 +30,7 @@ The first run adds the dev dependency, the plugin in `next.config` or `vite.conf
 ## Links
 
 - [Documentation](https://github.com/Nathandona/truecanvas#readme): install, configuration and every feature
-- [MCP tools](https://github.com/Nathandona/truecanvas#mcp-tools): the tools available to agents
+- [MCP tools](https://github.com/Nathandona/truecanvas/blob/main/docs/agents.md#tools): the tools available to agents
 - [Source code](https://github.com/Nathandona/truecanvas)
 - [npm package](https://www.npmjs.com/package/truecanvas)
 - [Releases](https://github.com/Nathandona/truecanvas/releases)

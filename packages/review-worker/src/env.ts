@@ -1,6 +1,6 @@
 export interface ReviewEnv {
   DB: D1Database;
-  /** one room per link: presence, real-time comments and the live session's tunnel (room.ts) */
+  /** one room per link: presence and real-time comments (room.ts) */
   ROOM: DurableObjectNamespace<import("./room").Room>;
   FILES: R2Bucket;
   /** the studio's token (secret): Truecanvas uploads and manages links with it */

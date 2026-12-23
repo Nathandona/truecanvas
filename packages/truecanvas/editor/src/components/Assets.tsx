@@ -1,14 +1,13 @@
-/* Assets: HTML basics, the project's components with live thumbnails, and libraries. */
+/* Assets: HTML basics and the project's components, with live thumbnails. */
 import { ELEMENTS, editComponent, insertElement } from "../lib/elements";
 import { ELEMENT_ICONS } from "./Toolbar";
 import { openComponentDialog } from "./ComponentDialog";
-import { openLibraries } from "./LibrariesDialog";
 import { useMemo, useState } from "react";
-import { ChevronRight, Component, FileCode2, Pencil, Plus, Search, Waves, Smile, Blocks } from "lucide-react";
+import { Component, FileCode2, Pencil, Plus, Search } from "./icons";
 import { useStore } from "../lib/store";
 import { insertComponent, kbd } from "../lib/actions";
 import { goToComponent } from "./CanvasMenu";
-import { type ComponentSpec, type Literal } from "../lib/api";
+import { type ComponentSpec } from "../lib/api";
 import { Menu } from "./Menu";
 
 /** HTML building blocks: click to insert next to (or into) the selection. */
@@ -34,12 +33,11 @@ export function ComponentsList() {
   const components = useStore((s) => s.components);
   const componentsDir = useStore((s) => s.componentsDir);
   const [q, setQ] = useState("");
-  const [openPresets, setOpenPresets] = useState<string | null>(null);
   const groups = useMemo(() => {
     const filtered = components.filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()) || c.file.toLowerCase().includes(q.toLowerCase()));
     const map = new Map<string, ComponentSpec[]>();
     for (const c of filtered) {
-      const dir = c.library ? libraryLabel(c.library) : c.file.split("/").slice(0, -1).join("/") || ".";
+      const dir = c.library ?? (c.file.split("/").slice(0, -1).join("/") || ".");
       map.set(dir, [...(map.get(dir) ?? []), c]);
     }
     return [...map];
@@ -74,9 +72,6 @@ export function ComponentsList() {
               <button className="btn outline small" onClick={() => openComponentDialog(false)}>
                 <Plus size={13} /> New component
               </button>
-              <button className="btn outline small" onClick={() => openLibraries("shadcn")}>
-                <Blocks size={13} /> Add shadcn/ui
-              </button>
             </div>
           </div>
         )}
@@ -85,50 +80,23 @@ export function ComponentsList() {
             <div className="group-title">{dir}</div>
             <div className="asset-grid">
               {list.map((c) => (
-                <AssetCard key={c.name} spec={c} expanded={openPresets === c.name} onTogglePresets={() => setOpenPresets(openPresets === c.name ? null : c.name)} />
+                <AssetCard key={c.name} spec={c} />
               ))}
             </div>
           </div>
         ))}
-        <div className="group-title">Libraries</div>
-        <button className="library-link" onClick={() => openLibraries("icons")}>
-          <Smile size={14} />
-          <span>
-            Icons
-            <span className="faint">Lucide, Tabler, Phosphor, Heroicons, Radix</span>
-          </span>
-        </button>
-        <button className="library-link" onClick={() => openLibraries("shadcn")}>
-          <Blocks size={14} />
-          <span>
-            shadcn/ui
-            <span className="faint">Buttons, dialogs, forms… copied into your project</span>
-          </span>
-        </button>
       </div>
     </>
   );
 }
 
-/** Preset values that differ from the defaults, so inserted code stays short. */
-function presetProps(spec: ComponentSpec, preset: string): Record<string, Literal> {
-  const p = spec.presets?.find((x) => x.name === preset);
-  if (!p) return {};
-  const out: Record<string, Literal> = {};
-  for (const [k, v] of Object.entries(p.props)) {
-    const def = spec.props.find((x) => x.name === k)?.default;
-    if (JSON.stringify(def) !== JSON.stringify(v)) out[k] = v as Literal;
-  }
-  return out;
-}
-
-function Thumb({ spec, preset }: { spec: ComponentSpec; preset?: string }) {
+function Thumb({ spec }: { spec: ComponentSpec }) {
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
-  const src = `/api/thumb?component=${encodeURIComponent(spec.name)}${preset ? `&preset=${encodeURIComponent(preset)}` : ""}`;
+  const src = `/api/thumb?component=${encodeURIComponent(spec.name)}`;
   return (
     <span className={`thumb ${state}`}>
       {state === "error" ? (
-        spec.library ? <Waves size={16} /> : <Component size={16} />
+        <Component size={16} />
       ) : (
         <img src={src} alt="" loading="lazy" draggable={false} onLoad={() => setState("ok")} onError={() => setState("error")} />
       )}
@@ -136,13 +104,12 @@ function Thumb({ spec, preset }: { spec: ComponentSpec; preset?: string }) {
   );
 }
 
-function AssetCard({ spec, expanded, onTogglePresets }: { spec: ComponentSpec; expanded: boolean; onTogglePresets: () => void }) {
+function AssetCard({ spec }: { spec: ComponentSpec }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const drag = (props?: Record<string, Literal>) => (e: React.DragEvent) => {
+  const onDragStart = (e: React.DragEvent) => {
     e.dataTransfer.effectAllowed = "copy";
-    e.dataTransfer.setData("application/x-truecanvas-component", JSON.stringify({ ...spec, insertProps: props }));
+    e.dataTransfer.setData("application/x-truecanvas-component", JSON.stringify(spec));
   };
-  const presets = spec.presets ?? [];
   return (
     <>
       {menu && (
@@ -163,7 +130,7 @@ function AssetCard({ spec, expanded, onTogglePresets }: { spec: ComponentSpec; e
         tabIndex={0}
         aria-label={`Insert ${spec.name}`}
         draggable
-        onDragStart={drag()}
+        onDragStart={onDragStart}
         onClick={() => void insertComponent(spec)}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
@@ -174,43 +141,13 @@ function AssetCard({ spec, expanded, onTogglePresets }: { spec: ComponentSpec; e
           e.preventDefault();
           setMenu({ x: e.clientX, y: e.clientY });
         }}
-        title={spec.description ?? (spec.library ? "Drag onto the canvas, or click to insert" : "Click to insert · right-click to edit its main component")}
+        title={spec.description ?? "Click to insert, right-click to edit its main component"}
       >
         <Thumb spec={spec} />
         <span className="asset-name">
           <span>{spec.name}</span>
-          {presets.length > 0 && (
-            <button
-              className={`asset-presets${expanded ? " on" : ""}`}
-              aria-label={`${presets.length} presets`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onTogglePresets();
-              }}
-            >
-              {presets.length}
-              <ChevronRight size={11} />
-            </button>
-          )}
         </span>
       </div>
-      {expanded && (
-        <div className="preset-strip">
-          {presets.map((p) => (
-            <div key={p.name} className="asset small" draggable onDragStart={drag(presetProps(spec, p.name))} onClick={() => void insertComponent(spec, undefined, presetProps(spec, p.name))}>
-              <Thumb spec={spec} preset={p.name} />
-              <span className="asset-name">
-                <span>{p.name}</span>
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
     </>
   );
-}
-
-function libraryLabel(lib: string) {
-  if (lib === "@paper-design/shaders-react") return "Paper Shaders";
-  return lib;
 }

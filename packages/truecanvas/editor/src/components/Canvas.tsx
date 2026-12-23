@@ -3,7 +3,7 @@ import { useStore, isLockedDeep, layerName, type Rect } from "../lib/store";
 import { hitTest, installBridge, measure, onFrameWheel } from "../lib/bridge";
 import { readLayout } from "../lib/classes";
 import { acceptsChildren, frameContainer, createFrameAt, frameHeight, setCamera, setViewportSize, zoomBy, stopAutoFit } from "../lib/actions";
-import { type CanvasFrame, type ComponentSpec, type Literal } from "../lib/api";
+import { type CanvasFrame, type ComponentSpec } from "../lib/api";
 import { CompareFrames } from "./Compare";
 import { commentTarget } from "./Comments";
 import { FrameView } from "./FrameView";
@@ -11,7 +11,10 @@ import { useCanvasKeyboard } from "./useCanvasKeyboard";
 import type { Drag, Override, Reorder } from "./canvasShared";
 import { Overlay, textTarget } from "./CanvasOverlay";
 import { CanvasMenu } from "./CanvasMenu";
-import { sendSessionCursor } from "./LiveSession";
+
+/** Frames off screen: the last 8 stay loaded for 20 seconds, the others unload at once. */
+const KEEP_BRIEFLY = 8;
+const UNLOAD_AFTER = 20_000;
 
 export function CanvasView() {
   const doc = useStore((s) => s.doc);
@@ -204,9 +207,6 @@ export function CanvasView() {
 
   const onPointerMove = (e: React.PointerEvent) => {
     lastPointer.current = { x: e.clientX, y: e.clientY };
-    // a live session on this canvas: clients see where the studio points
-    const at = toWorld(e.clientX, e.clientY);
-    sendSessionCursor(at.x, at.y);
     const d = dragRef.current;
     const cam = useStore.getState().camera;
     if (!d) {
@@ -434,9 +434,9 @@ export function CanvasView() {
     let target = await computeDrop(e.clientX, e.clientY);
     if (target === "stale") target = await computeDrop(e.clientX, e.clientY);
     if (!target || target === "stale") return;
-    const spec = JSON.parse(raw) as ComponentSpec & { insertProps?: Record<string, Literal> };
+    const spec = JSON.parse(raw) as ComponentSpec;
     const s = useStore.getState();
-    await s.run({ op: "insert_component", canvas: s.canvas!, component: spec.name, parent: target.parent, index: target.index, props: spec.insertProps });
+    await s.run({ op: "insert_component", canvas: s.canvas!, component: spec.name, parent: target.parent, index: target.index });
   };
 
   // ---------- visible frames (lazy iframes) ----------
@@ -457,10 +457,22 @@ export function CanvasView() {
     }
     return out;
   }, [frames, camera, size, framePos]);
-  const mounted = useRef(new Set<string>());
-  for (const name of visible) mounted.current.add(name);
-  // unmount frames that drifted far off-screen when there are many
-  if (mounted.current.size > 12) for (const name of [...mounted.current]) if (!visible.has(name)) mounted.current.delete(name);
+  // name -> when it left the screen (0: on screen). A frame is a whole page of the app in memory:
+  // it unloads a little after you pan away, so going straight back is instant.
+  const mounted = useRef(new Map<string, number>());
+  const [, setUnloaded] = useState(0);
+  for (const name of visible) mounted.current.set(name, 0);
+  for (const [name, left] of mounted.current) if (!left && !visible.has(name)) mounted.current.set(name, Date.now());
+  useEffect(() => {
+    const t = setInterval(() => {
+      const away = [...mounted.current].filter(([, left]) => left > 0).sort((a, b) => b[1] - a[1]);
+      const old = away.filter(([, left], i) => i >= KEEP_BRIEFLY || Date.now() - left > UNLOAD_AFTER);
+      if (!old.length) return;
+      for (const [name] of old) mounted.current.delete(name);
+      setUnloaded((n) => n + 1);
+    }, 4000);
+    return () => clearInterval(t);
+  }, []);
 
   const cursor = drag?.kind === "pan" ? "grabbing" : space || tool === "hand" ? "grab" : undefined;
 
@@ -474,7 +486,6 @@ export function CanvasView() {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerLeave={() => {
-        sendSessionCursor(null, null);
         if (!dragRef.current && useStore.getState().hover) useStore.setState({ hover: null });
       }}
       onDoubleClick={onDoubleClick}

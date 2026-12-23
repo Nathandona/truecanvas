@@ -21,8 +21,8 @@ export class Thumbnails {
     this.dir = path.join(ws.config.root, "node_modules", ".cache", "truecanvas", "thumbs");
   }
 
-  /** Props a component gets in its thumbnail: defaults, required placeholders, a label, or a preset. */
-  static previewProps(spec: ComponentSpec, preset?: string): Record<string, unknown> {
+  /** Props a component gets in its thumbnail: defaults, required placeholders and a label. */
+  static previewProps(spec: ComponentSpec): Record<string, unknown> {
     const props: Record<string, unknown> = {};
     for (const p of spec.props) {
       if (p.optional || p.default !== undefined || p.name === "children") continue;
@@ -34,8 +34,6 @@ export class Thumbnails {
     const children = spec.props.find((p) => p.name === "children");
     if (spec.acceptsChildren && children && children.default === undefined) props.children = spec.name;
     if (spec.library && !spec.acceptsChildren) Object.assign(props, { width: 320, height: 200 });
-    const p = preset ? spec.presets?.find((x) => x.name === preset) : undefined;
-    if (p) Object.assign(props, p.props);
     return props;
   }
 
@@ -50,11 +48,11 @@ export class Thumbnails {
     return crypto.createHash("sha1").update(JSON.stringify({ v: 1, name: spec.name, props, stamp })).digest("hex").slice(0, 16);
   }
 
-  async get(name: string, preset?: string): Promise<Buffer> {
+  async get(name: string): Promise<Buffer> {
     await this.ws.catalog.load();
     const spec = this.ws.catalog.get(name);
     if (!spec) throw new Error(`Unknown component ${name}`);
-    const props = Thumbnails.previewProps(spec, preset);
+    const props = Thumbnails.previewProps(spec);
     const file = path.join(this.dir, `${name}-${this.key(spec, props)}.png`);
     if (fs.existsSync(file)) return fs.readFileSync(file);
     const job = this.queue.then(async () => {

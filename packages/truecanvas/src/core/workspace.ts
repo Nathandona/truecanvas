@@ -4,18 +4,15 @@ import { posix } from "./paths.js";
 import { createRequire } from "node:module";
 import type { TruecanvasConfig } from "./config.js";
 import { Catalog, importSpecifier } from "./catalog.js";
-import { ICON_LIBRARIES, iconLibrary, loadIcons, searchIcons } from "./icons.js";
 import { CanvasEditor, EditError, attrCode, componentNamesIn, frameCode, indentBlock, parseJsx, textCode, type Literal } from "./edit.js";
 import { parseModule } from "./ast.js";
 import { findFrame, findNode, parseCanvas } from "./parse.js";
 import { applyPlan, dedent, explorationBody, linkedFrameBody, pruneImports, resolveLinks } from "./link.js";
 import { fileOfId, parseModuleDoc, parseSourceDoc, parseTargetDoc } from "./source.js";
-import { ensureMotionComponents, motionFiles, type MotionFiles } from "./motion.js";
 import { componentFile, componentName, importsFor, newComponentPath, starterJsx } from "./components.js";
 import { DEVICES, findDevice } from "./devices.js";
 import { listRoutes, routeFrame } from "./routes.js";
 import { Comments, type CommentAuthor } from "./comments.js";
-import { Shots } from "./shots.js";
 import { Git } from "./git.js";
 import { CANVAS_SUFFIX, STARTER_CANVAS, canvasFiles, canvasNameOf, canvasPath, syncRoute } from "./scaffold.js";
 import type { CanvasDoc, CanvasNode, ComponentSpec } from "./types.js";
@@ -25,12 +22,11 @@ const require = createRequire(import.meta.url);
 export type Actor = { kind: "user" } | { kind: "agent"; name: string } | { kind: "file" };
 
 export type Command =
-  | { op: "set_props"; canvas: string; id: string; props: Record<string, Literal> }
+  | { op: "set_props"; canvas: string; id: string; props: Record<string, Literal>; text?: string }
   | { op: "set_text"; canvas: string; id: string; text: string }
   | { op: "set_class"; canvas: string; id: string; className: string }
   | { op: "insert_jsx"; canvas: string; parent: string; index?: number; jsx: string }
   | { op: "insert_component"; canvas: string; parent: string; index?: number; component: string; props?: Record<string, Literal>; text?: string }
-  | { op: "insert_icon"; canvas: string; parent: string; index?: number; library: string; name: string; className?: string }
   | { op: "replace"; canvas: string; id: string; jsx: string }
   | { op: "duplicate"; canvas: string; ids: string[] }
   | { op: "delete"; canvas: string; ids: string[] }
@@ -39,13 +35,9 @@ export type Command =
   | { op: "wrap"; canvas: string; ids: string[]; className?: string }
   | { op: "create_frame"; canvas: string; name?: string; x?: number; y?: number; width?: number; height?: number | null; theme?: "light" | "dark" | null; device?: string | null; jsx?: string }
   | { op: "update_frame"; canvas: string; frame: string; name?: string; x?: number; y?: number; width?: number; height?: number | null; theme?: "light" | "dark" | null; device?: string | null }
-  | { op: "add_background"; canvas: string; parent: string; component: string; preset?: string }
-  | { op: "apply_preset"; canvas: string; id: string; preset: string }
   | { op: "import_route"; canvas: string; route: string; name?: string; width?: number; x?: number; y?: number; copy?: boolean }
   | { op: "explore_copy"; canvas: string; frame: string; name?: string }
   | { op: "apply_to_page"; canvas: string; frame: string }
-  | { op: "add_animation"; canvas: string; id: string; kind: "reveal" | "text"; effect?: string; delay?: number; duration?: number; stagger?: number; once?: boolean }
-  | { op: "remove_animation"; canvas: string; id: string; kind: "reveal" | "text" }
   | { op: "create_component"; canvas: string; name: string; from?: string; parent?: string; index?: number }
   | { op: "add_component_frame"; canvas: string; component: string; x?: number; y?: number; width?: number }
   | { op: "create_variants"; canvas: string; component: string; prop: string; props?: Record<string, Literal>; x?: number; y?: number };
@@ -76,7 +68,6 @@ export type WorkspaceEvent =
   | { type: "presence"; presence: Presence }
   | { type: "canvas-renamed"; from: string; to: string }
   | { type: "comments"; canvas: string }
-  | { type: "motion"; canvas: string; frame: string; action: "play" | "replay" | "stop" }
   | { type: "git" };
 
 /** What an agent is doing right now, for live cursors in the editor. */
@@ -127,13 +118,11 @@ export class Workspace {
   agents = new Map<string, AgentInfo>();
 
   readonly comments: Comments;
-  readonly shots: Shots;
   readonly git: Git;
 
   constructor(readonly config: TruecanvasConfig) {
     this.catalog = new Catalog(config.root, config.components, config.libraries);
     this.comments = new Comments(config);
-    this.shots = new Shots(config);
     this.git = new Git(config.root);
     for (const c of this.canvases()) this.sources.set(c, fs.readFileSync(this.file(c), "utf8"));
   }
@@ -221,15 +210,6 @@ export class Workspace {
       }
     }
     return [...out];
-  }
-
-  /**
-   * Files that belong with design commits besides the canvas folder: linked
-   * pages and layouts, and the motion components animations import.
-   */
-  designFiles(): string[] {
-    const m = motionFiles(this.config);
-    return [...this.linkedFiles(), ...[m.reveal, m.text].filter((f) => fs.existsSync(path.join(this.config.root, f)))];
   }
 
   /** Canvases with a linked frame showing this page or layout file. */
@@ -385,8 +365,10 @@ export class Workspace {
 
   // ---------- commands ----------
 
-  run(cmd: Command, actor: Actor): Promise<{ doc: CanvasDoc; ids: string[]; label: string }> {
+  /** `cmd` can be a function: it runs when the edit's turn comes, on the document as it is then. */
+  run(make: Command | (() => Command), actor: Actor): Promise<{ doc: CanvasDoc; ids: string[]; label: string }> {
     const job = this.queue.then(async () => {
+      const cmd = typeof make === "function" ? make() : make;
       try {
         return await this.exec(cmd, actor);
       } catch (err) {
@@ -448,20 +430,6 @@ export class Workspace {
     const doc = parse(before);
     if (!doc) throw new EditError(`${rel} has data or logic in its component now, so it can't be edited from the canvas. Explore a copy instead.`);
 
-    if (cmd.op === "insert_icon") {
-      // the name must be a real icon of an installed library
-      const icon = cmd;
-      const lib = iconLibrary(icon.library);
-      if (!lib) throw new EditError(`Unknown icon library "${icon.library}". Known: ${ICON_LIBRARIES.map((l) => l.id).join(", ")}.`);
-      const icons = await loadIcons(this.config.root, lib.id);
-      const wanted = icon.name.toLowerCase();
-      const exact = icons.find((i) => i.name === icon.name) ?? icons.find((i) => i.name.toLowerCase() === wanted);
-      if (!exact) {
-        const near = searchIcons(icons, icon.name, 5).icons.map((i) => i.name);
-        throw new EditError(`No icon "${icon.name}" in ${lib.label}.${near.length ? ` Did you mean ${near.join(", ")}?` : " Use search_icons."}`);
-      }
-      cmd = { ...icon, library: lib.id, name: exact.name };
-    }
     if ((cmd.op === "insert_jsx" || cmd.op === "replace" || cmd.op === "create_frame") && cmd.jsx) {
       cmd = { ...cmd, jsx: await this.formatSnippet(cmd.jsx) };
     }
@@ -477,12 +445,6 @@ export class Workspace {
         const built = linkedFrameBody(this.config, canvasDoc, this.relFile(cmd.canvas), r.file);
         prepared = { kind: "route", route: r.route, page: r.file, imports: built.imports, mode: "linked", jsx: built.jsx };
       }
-    }
-    if (cmd.op === "add_animation") {
-      // first animation in the project: add the Reveal/TextAnimate components
-      const files = ensureMotionComponents(this.config);
-      if (files.created) this.catalog.invalidate();
-      prepared = { kind: "motion", files };
     }
     let newComponent: { rel: string; content: string } | null = null;
     let movedNames = new Set<string>();
@@ -517,7 +479,6 @@ export class Workspace {
     const finish = async (code: string) => (pretty ? this.format(code, file) : validate(code));
     let result = ed.result();
     if (usedBefore) result = pruneImports(result, usedBefore);
-    if (cmd.op === "remove_animation") result = pruneImports(result, new Set(["Reveal", "TextAnimate"]));
     // layers moved into a new component take their imports along: drop the ones this file no longer uses
     if (cmd.op === "create_component" && cmd.from && movedNames.size) result = pruneImports(result, movedNames);
     let after = await finish(result);
@@ -636,7 +597,6 @@ export class Workspace {
       case "set_class":
       case "insert_jsx":
       case "insert_component":
-      case "insert_icon":
       case "replace":
       case "duplicate":
       case "delete":
@@ -646,8 +606,6 @@ export class Workspace {
         return this.applyLayerEdit(ed, cmd, rel, prepared);
       case "create_frame":
       case "update_frame":
-      case "add_background":
-      case "apply_preset":
       case "create_variants":
       case "add_component_frame":
         return this.applyFrameEdit(ed, cmd, rel, prepared);
@@ -655,9 +613,6 @@ export class Workspace {
       case "explore_copy":
       case "apply_to_page":
         return this.applyPageEdit(ed, cmd, rel, prepared);
-      case "add_animation":
-      case "remove_animation":
-        return this.applyMotionEdit(ed, cmd, rel, prepared);
       case "create_component":
         return this.applyComponentEdit(ed, cmd, rel, prepared);
       default: {
@@ -686,8 +641,11 @@ export class Workspace {
       case "set_props": {
         const { node } = ed.node(cmd.id);
         for (const k of Object.keys(cmd.props)) literalOnly(node, k);
+        // the text first: on `<X />` it rewrites the end of the tag, where new props go
+        if (cmd.text !== undefined) ed.setText(node, cmd.text);
         for (const [k, v] of Object.entries(cmd.props)) ed.setProp(node, k, v);
         const entries = Object.entries(cmd.props);
+        if (cmd.text !== undefined) return `Set ${[...entries.map(([k]) => k), "text"].join(", ")} on ${node.name}`;
         // "Set variant to primary on Button": readable in history and in pull requests
         if (entries.length === 1) {
           const [k, v] = entries[0];
@@ -729,14 +687,6 @@ export class Workspace {
         ed.ensureImport(spec.name, importSpecifier(this.config.root, rel, spec.file), spec.defaultExport);
         ed.insertChild(parent, cmd.index, jsx);
         return `Inserted ${spec.name}`;
-      }
-      case "insert_icon": {
-        const parent = ed.container(cmd.parent);
-        const lib = iconLibrary(cmd.library)!;
-        const local = ed.importAs(cmd.name, lib.from, `${cmd.name.replace(/Icon$/, "")}Icon`);
-        const className = cmd.className?.trim() ?? "size-4";
-        ed.insertChild(parent, cmd.index, `<${local}${className ? ` className=${JSON.stringify(className)}` : ""} />`);
-        return `Inserted ${cmd.name} icon`;
       }
       case "replace": {
         const { node } = ed.node(cmd.id);
@@ -791,7 +741,7 @@ export class Workspace {
     }
   }
 
-  /** Frames: creating, updating, backgrounds, presets, variant grids, main component frames. */
+  /** Frames: creating, updating, variant grids, main component frames. */
   private applyFrameEdit(ed: CanvasEditor, cmd: Command, rel: string, prepared: Pending | null): string {
     const doc = ed.doc;
     switch (cmd.op) {
@@ -854,44 +804,6 @@ export class Workspace {
         if (changes.length === 1 && (changes[0] === "width" || changes[0] === "height")) return `Resized frame ${f.frameName}`;
         if (changes.length === 1 && changes[0] === "device") return cmd.device ? `Set ${f.frameName} to ${findDevice(cmd.device)!.name}` : `Removed device from ${f.frameName}`;
         return `Updated frame ${f.frameName}`;
-      }
-      case "add_background": {
-        const spec = this.catalog.get(cmd.component);
-        if (!spec) throw new EditError(`Unknown component "${cmd.component}". Use list_components.`);
-        let parent = ed.container(cmd.parent);
-        // frames usually hold one root layout div: the background goes inside it
-        if ("frameName" in parent) {
-          const kids = parent.children.filter((c) => c.kind !== "text");
-          if (kids.length === 1 && kids[0].kind === "element") parent = kids[0];
-        }
-        const preset = cmd.preset ? spec.presets?.find((p) => p.name.toLowerCase() === cmd.preset!.toLowerCase()) : undefined;
-        if (cmd.preset && !preset) throw new EditError(`${spec.name} has no preset "${cmd.preset}". Presets: ${spec.presets?.map((p) => p.name).join(", ") || "none"}`);
-        const props: Record<string, Literal> = { className: "pointer-events-none absolute inset-0 -z-10 h-full w-full", ...(preset ? presetDiff(spec, preset.props) : {}) };
-        ed.ensureImport(spec.name, importSpecifier(this.config.root, rel, spec.file), spec.defaultExport);
-        // the parent becomes the positioning + stacking context for the background
-        if (parent.kind === "element") {
-          const cls = parent.props.className;
-          if (cls === undefined || cls.kind === "string") {
-            const tokens = new Set((cls?.kind === "string" ? cls.value : "").split(/\s+/).filter(Boolean));
-            const wanted = ["relative", "isolate"].filter((t) => !tokens.has(t) && !(t === "relative" && [...tokens].some((x) => /^(absolute|fixed|sticky)$/.test(x))));
-            if (wanted.length) ed.setProp(parent, "className", [...wanted, ...tokens].join(" "));
-          }
-        }
-        ed.insertChild(parent, 0, componentJsx(spec, props));
-        return `Added ${spec.name} background`;
-      }
-      case "apply_preset": {
-        const { node } = ed.node(cmd.id);
-        const spec = this.catalog.get(node.name);
-        const preset = spec?.presets?.find((p) => p.name.toLowerCase() === cmd.preset.toLowerCase());
-        if (!spec || !preset) throw new EditError(`No preset "${cmd.preset}" for ${node.name}. Presets: ${spec?.presets?.map((p) => p.name).join(", ") || "none"}`);
-        // write only what differs from the defaults; drop props the preset resets to default
-        const diff = presetDiff(spec, preset.props);
-        const next: Record<string, Literal> = {};
-        for (const key of Object.keys(preset.props)) next[key] = key in diff ? diff[key] : null;
-        for (const [k, v] of Object.entries(next)) if (v !== null || node.props[k] !== undefined) ed.setProp(node, k, v);
-        ed.selectPaths.push(node.path);
-        return `Applied ${preset.name} preset to ${spec.name}`;
       }
       case "create_variants": {
         const spec = this.catalog.get(cmd.component);
@@ -970,71 +882,6 @@ export class Workspace {
       }
       default:
         throw new Error(`Internal: ${cmd.op} isn't handled by applyPageEdit.`);
-    }
-  }
-
-  /** Scroll reveals and text animations. */
-  private applyMotionEdit(ed: CanvasEditor, cmd: Command, rel: string, prepared: Pending | null): string {
-    switch (cmd.op) {
-      case "add_animation": {
-        const { node, parent } = ed.node(cmd.id);
-        if ("frameName" in node) throw new EditError("Animate a layer inside the frame, not the frame itself.");
-        if (node.kind === "expression") throw new EditError("Expressions can't be animated; pick the element around it.");
-        const files = prepared?.kind === "motion" ? prepared.files : motionFiles(this.config);
-        const props: Record<string, Literal> = {};
-        if (cmd.effect !== undefined) props.effect = cmd.effect;
-        for (const k of ["delay", "duration", "stagger"] as const) if (cmd[k] !== undefined && !(cmd.kind === "reveal" && k === "stagger")) props[k] = Math.round(cmd[k]! * 100) / 100;
-        if (cmd.once === false) props.once = false;
-        const attrs = (defaults: Record<string, Literal>) =>
-          Object.entries({ ...defaults, ...props })
-            .map(([k, v]) => ` ${attrCode(k, v)}`)
-            .join("");
-        const solid = (n: CanvasNode) => n.children.filter((c) => !(c.kind === "text" && !c.text?.trim()));
-        if (cmd.kind === "reveal") {
-          const wrapper = node.name === "Reveal" ? node : parent?.name === "Reveal" && solid(parent).length === 1 ? parent : null;
-          if (wrapper) {
-            for (const [k, v] of Object.entries(props)) ed.setProp(wrapper, k, v);
-            ed.selectPaths.push(node.path);
-            return `Updated the reveal of ${wrapper === node ? "layer" : node.name}`;
-          }
-          ed.ensureImport("Reveal", importSpecifier(this.config.root, rel, files.reveal));
-          ed.wrap([node], `<Reveal${attrs({ effect: "fade-up" })}>`, "</Reveal>");
-          ed.selectPaths.length = 0;
-          ed.selectPaths.push([...node.path, 0]);
-          return `Added a ${props.effect ?? "fade-up"} reveal to ${node.kind === "text" ? "text" : node.name}`;
-        }
-        // text animation
-        const kids = solid(node);
-        const wrapper = node.name === "TextAnimate" ? node : kids.length === 1 && kids[0].name === "TextAnimate" ? kids[0] : parent?.name === "TextAnimate" ? parent : null;
-        if (wrapper) {
-          for (const [k, v] of Object.entries(props)) ed.setProp(wrapper, k, v);
-          ed.selectPaths.push(node.path);
-          return "Updated the text animation";
-        }
-        const hasText = (n: CanvasNode): boolean => n.kind === "text" || n.children.some(hasText);
-        if (!hasText(node)) throw new EditError(`${node.name} has no text of its own here. Text inside a component (like <${node.name} />) lives in its file: animate a layer whose text is in this page.`);
-        ed.ensureImport("TextAnimate", importSpecifier(this.config.root, rel, files.text));
-        const open = `<TextAnimate${attrs({ effect: "words" })}>`;
-        if (node.kind === "text") ed.wrapInline([node], open, "</TextAnimate>");
-        else ed.wrapInline(node.children, open, "</TextAnimate>");
-        ed.selectPaths.length = 0;
-        ed.selectPaths.push(node.kind === "text" ? [...node.path, 0] : node.path);
-        return `Added a ${props.effect ?? "words"} text animation to ${node.kind === "text" ? "text" : node.name}`;
-      }
-      case "remove_animation": {
-        const { node, parent } = ed.node(cmd.id);
-        const name = cmd.kind === "reveal" ? "Reveal" : "TextAnimate";
-        const kids = node.children.filter((c) => !(c.kind === "text" && !c.text?.trim()));
-        const wrapper = node.name === name ? node : parent?.name === name ? parent : kids.length === 1 && kids[0].name === name ? kids[0] : null;
-        if (!wrapper) throw new EditError(`${node.name} has no ${cmd.kind === "reveal" ? "reveal" : "text animation"}.`);
-        ed.unwrap(wrapper);
-        // keep the layer the user had selected
-        ed.selectPaths.length = 0;
-        ed.selectPaths.push(wrapper === kids[0] ? node.path : wrapper.path);
-        return cmd.kind === "reveal" ? "Removed the reveal" : "Removed the text animation";
-      }
-      default:
-        throw new Error(`Internal: ${cmd.op} isn't handled by applyMotionEdit.`);
     }
   }
 
@@ -1299,7 +1146,6 @@ export default function ComponentsCanvas() {
 `;
 
 type Pending =
-  | { kind: "motion"; files: MotionFiles }
   | { kind: "component"; name: string; file: string }
   | { kind: "route"; route: string; page: string | null; imports: string[]; mode: "inline" | "component" | "linked"; jsx: string }
   | { kind: "explore"; frame: import("./types.js").CanvasFrame; imports: string[]; jsx: string }
@@ -1380,16 +1226,6 @@ function touchedPaths(doc: CanvasDoc, cmd: Command): number[][] {
     if (found) return [found.node.path];
   }
   return [];
-}
-
-/** Preset values that differ from the component's defaults (keeps generated code short). */
-function presetDiff(spec: ComponentSpec, values: Record<string, unknown>): Record<string, Literal> {
-  const out: Record<string, Literal> = {};
-  for (const [k, v] of Object.entries(values)) {
-    const def = spec.props.find((p) => p.name === k)?.default;
-    if (JSON.stringify(def) !== JSON.stringify(v)) out[k] = v as Literal;
-  }
-  return out;
 }
 
 function uniqueFrameName(doc: CanvasDoc, wanted: string, current?: string) {

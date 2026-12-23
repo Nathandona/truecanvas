@@ -2,7 +2,7 @@ import { defineConfig } from "tsup";
 
 export default defineConfig([
   {
-    entry: { cli: "src/cli/index.ts", hub: "src/hub/index.ts", "next/index": "src/next/index.ts", "vite/index": "src/vite/index.ts", "share/index": "src/share/index.ts", "core/index": "src/core/index.ts", "catalog-worker": "src/core/catalog-worker.ts", "icons-worker": "src/core/icons-worker.ts" },
+    entry: { cli: "src/cli/index.ts", hub: "src/hub/index.ts", "next/index": "src/next/index.ts", "vite/index": "src/vite/index.ts", "share/index": "src/share/index.ts", "core/index": "src/core/index.ts", "catalog-worker": "src/core/catalog-worker.ts" },
     format: ["esm"],
     platform: "node",
     target: "node22",

@@ -118,64 +118,8 @@ export async function analyzeComponents(root: string, globs: string[], libraries
     // `export function Hero` + `export default Hero`: the named import is the one to use
     out.push(...found.filter((s) => !(s.defaultExport && named.has(s.name))));
   }
-  for (const spec of out) applyProfile(spec);
-  if (libraries.length) await attachPresets(root, out);
   out.sort((a, b) => (a.library ?? "").localeCompare(b.library ?? "") || a.name.localeCompare(b.name));
   return out;
-}
-
-/** How known libraries should look in the inspector: internals hidden, knobs grouped. */
-const LIBRARY_PROFILES: Record<string, { hidden: string[]; advanced: string[] }> = {
-  "@paper-design/shaders-react": {
-    hidden: ["minPixelRatio", "maxPixelCount", "webGlContextAttributes", "frame", "width", "height", "children", "style"],
-    advanced: ["fit", "scale", "rotation", "originX", "originY", "offsetX", "offsetY", "worldWidth", "worldHeight"],
-  },
-};
-
-function applyProfile(spec: ComponentSpec) {
-  const profile = spec.library ? LIBRARY_PROFILES[spec.library] : undefined;
-  if (!profile) return;
-  spec.props = spec.props.filter((p) => !profile.hidden.includes(p.name));
-  if (profile.hidden.includes("children")) spec.acceptsChildren = false;
-  for (const p of spec.props) if (profile.advanced.includes(p.name)) p.advanced = true;
-}
-
-/**
- * Libraries like @paper-design/shaders-react export `<name>Presets` arrays of
- * `{ name, params }`. We load the package to read them, and use the "Default"
- * preset as each prop's default.
- */
-async function attachPresets(root: string, specs: ComponentSpec[]) {
-  const byLib = new Map<string, ComponentSpec[]>();
-  for (const s of specs) if (s.library) byLib.set(s.library, [...(byLib.get(s.library) ?? []), s]);
-  const projectRequire = createRequire(path.join(root, "package.json"));
-  for (const [lib, list] of byLib) {
-    let mod: Record<string, unknown>;
-    try {
-      const { pathToFileURL } = await import("node:url");
-      mod = await import(pathToFileURL(projectRequire.resolve(lib)).href);
-    } catch {
-      continue;
-    }
-    for (const spec of list) {
-      const raw = mod[`${spec.name[0].toLowerCase()}${spec.name.slice(1)}Presets`];
-      if (!Array.isArray(raw)) continue;
-      const known = new Set(spec.props.map((p) => p.name));
-      spec.presets = raw
-        .filter((p): p is { name: string; params: Record<string, unknown> } => !!p && typeof p.name === "string" && typeof p.params === "object")
-        .map((p) => ({
-          name: p.name,
-          props: Object.fromEntries(Object.entries(p.params).filter(([k, v]) => known.has(k) && k !== "frame" && isLiteral(v))) as NonNullable<ComponentSpec["presets"]>[number]["props"],
-        }));
-      const def = spec.presets.find((p) => p.name === "Default") ?? spec.presets[0];
-      if (def) for (const prop of spec.props) if (prop.default === undefined && prop.name in def.props) prop.default = def.props[prop.name];
-    }
-  }
-}
-
-function isLiteral(v: unknown): boolean {
-  if (Array.isArray(v)) return v.every((x) => ["string", "number", "boolean"].includes(typeof x));
-  return ["string", "number", "boolean"].includes(typeof v);
 }
 
 function compilerOptions(ts: typeof TS, root: string): TS.CompilerOptions {

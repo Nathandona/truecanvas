@@ -1,20 +1,15 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Bot, Code2, Component, CopyPlus, ExternalLink, FileCode2, Frame as FrameIcon, LayoutList, Monitor, Moon, RotateCcw, Sun, Trash2, RectangleVertical, RefreshCcw, Smartphone, Tablet, Laptop, Waves, ImagePlus } from "lucide-react";
-import { useStore, layerName, persist, type ThemeMode } from "../lib/store";
+import { ArrowRight, Code2, Component, CopyPlus, ExternalLink, FileCode2, Frame as FrameIcon, LayoutList, Moon, RotateCcw, Sun, Trash2, RectangleVertical, RefreshCcw, Smartphone, Tablet, Laptop } from "./icons";
+import { useStore, layerName } from "../lib/store";
 import { api, DEVICES, type CanvasFrame, type CanvasNode, type ComponentSpec, type Literal, type PropSpec, type PropValue } from "../lib/api";
-import { applyUiTheme, copySelectionCode, deleteSelection, duplicateSelection, openInEditor, wrapSelection, zoomToSelection } from "../lib/actions";
-
-import { ColorField, ColorList, CopyButton, NumberField, Section, Segmented, Select, SliderField, Switch, TextField, Tip } from "./controls";
-import { SHORTCUTS } from "./shortcuts";
-import { goToComponent } from "./CanvasMenu";
-import { MotionSection } from "./MotionSection";
+import { copySelectionCode, deleteSelection, duplicateSelection, openInEditor, wrapSelection, zoomToSelection } from "../lib/actions";
 import { rawId } from "../lib/scope";
+import { ColorField, ColorList, CopyButton, NumberField, Section, Segmented, Select, SliderField, Switch, TextField, Tip } from "./controls";
+import { goToComponent } from "./CanvasMenu";
 import { StyleSections } from "./StyleSections";
 import { CommentsTab } from "./Comments";
 import { AgentTab } from "./AgentTab";
-import { openShare } from "./ShareDialog";
-import { openShot } from "./ShotDialog";
-import { SessionButton } from "./LiveSession";
+import { ChangesPanel } from "./ChangesPanel";
 
 export function RightPanel() {
   const tab = useStore((s) => s.rightTab);
@@ -23,15 +18,8 @@ export function RightPanel() {
   const openComments = useStore((s) => s.threads.filter((t) => !t.resolved).length);
   return (
     <aside className="panel right">
-      {/* the canvas's actions first, then the panel's tabs: room for who's here and the live timer */}
-      <div className="panel-actions">
-        <SessionButton />
-        <button className="btn primary share-btn" onClick={openShare} title="Share a link with clients">
-          Share
-        </button>
-      </div>
-      <div className="panel-head" style={{ paddingLeft: 10 }}>
-        <div className="tabs" role="tablist" style={{ flex: 1 }}>
+      <div className="panel-head right-head">
+        <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === "design"} className={`tab${tab === "design" ? " on" : ""}`} onClick={() => useStore.setState({ rightTab: "design" })}>
             Design
           </button>
@@ -40,11 +28,14 @@ export function RightPanel() {
             {openComments > 0 && <span className="count neutral">{openComments}</span>}
           </button>
           <button role="tab" aria-selected={tab === "agent"} className={`tab${tab === "agent" ? " on" : ""}`} onClick={() => useStore.setState({ rightTab: "agent" })}>
-            {agents.length ? <span className="live-dot" /> : <Bot size={13} />}
+            {agents.length > 0 && <span className="live-dot" title="Connected" />}
             Agent
             {unseen > 0 && tab !== "agent" && <span className="count">{unseen}</span>}
           </button>
         </div>
+        <button className="btn primary share-btn" onClick={() => useStore.setState({ shareDialog: true })} title="Share a link with clients">
+          Share
+        </button>
       </div>
       <div className="scroll">{tab === "design" ? <Design /> : tab === "comments" ? <CommentsTab /> : <AgentTab />}</div>
     </aside>
@@ -110,90 +101,18 @@ function Design() {
   const index = useStore((s) => s.index);
   const entries = selection.map((id) => index.get(id)).filter(Boolean);
   if (tool === "frame") return <FramePresets />;
-  if (!entries.length) return <CanvasSettings />;
+  if (!entries.length) return <ChangesPanel />;
   if (entries.length > 1) return <MultiSelection count={entries.length} />;
   const e = entries[0]!;
   if (e.node.id === e.frame.id) return <FrameInspector frame={e.frame} />;
   return <NodeInspector key={e.node.id} node={e.node} />;
 }
 
-const themeOptions = (inherit: boolean) => [
-  inherit ? { value: "inherit" as const, label: "Inherit" } : { value: "system" as const, icon: <Monitor size={13} />, label: "System" },
-  { value: "light" as const, icon: <Sun size={13} />, title: "Light", label: inherit ? undefined : "Light" },
-  { value: "dark" as const, icon: <Moon size={13} />, title: "Dark", label: inherit ? undefined : "Dark" },
+const FRAME_THEMES = [
+  { value: "inherit" as const, label: "Inherit" },
+  { value: "light" as const, icon: <Sun size={13} />, title: "Light" },
+  { value: "dark" as const, icon: <Moon size={13} />, title: "Dark" },
 ];
-
-function CanvasSettings() {
-  const canvasTheme = useStore((s) => s.canvasTheme);
-  const uiTheme = useStore((s) => s.uiTheme);
-  const deviceChrome = useStore((s) => s.deviceChrome);
-  const doc = useStore((s) => s.doc);
-  return (
-    <>
-      <Section title="Canvas">
-        <div className="muted" style={{ marginBottom: 6 }}>Frame theme</div>
-        <div>
-          <div>
-            <Segmented<ThemeMode>
-              value={canvasTheme}
-              options={themeOptions(false) as { value: ThemeMode; label?: string; icon?: React.ReactNode }[]}
-              onChange={(v) => {
-                useStore.setState({ canvasTheme: v });
-                persist("tc:canvasTheme", v);
-              }}
-            />
-          </div>
-        </div>
-        <div className="muted" style={{ margin: "12px 0 6px" }}>Interface</div>
-        <div>
-          <div>
-            <Segmented<ThemeMode>
-              value={uiTheme}
-              options={themeOptions(false) as { value: ThemeMode; label?: string; icon?: React.ReactNode }[]}
-              onChange={(v) => {
-                useStore.setState({ uiTheme: v });
-                persist("tc:uiTheme", v);
-                applyUiTheme();
-              }}
-            />
-          </div>
-        </div>
-        <div className="row" style={{ marginTop: 12, justifyContent: "space-between" }}>
-          <span className="muted">Device chrome on mobile frames</span>
-          <Switch
-            on={deviceChrome}
-            onChange={(v) => {
-              useStore.setState({ deviceChrome: v });
-              persist("tc:deviceChrome", v);
-            }}
-            ariaLabel="Device chrome"
-          />
-        </div>
-        {doc && (
-          <div className="row muted" style={{ marginTop: 10, justifyContent: "space-between" }}>
-            <button className="link" onClick={() => openInEditor()}>
-              <FileCode2 size={13} />
-              <span>{doc.file}</span>
-            </button>
-            <span className="faint">
-              {doc.frames.length} {doc.frames.length === 1 ? "frame" : "frames"}
-            </span>
-          </div>
-        )}
-      </Section>
-      <Section title="Shortcuts">
-        <div className="shortcut-list">
-          {SHORTCUTS.map(([label, key]) => (
-            <div key={label}>
-              <span>{label}</span>
-              <span className="kbd">{key}</span>
-            </div>
-          ))}
-        </div>
-      </Section>
-    </>
-  );
-}
 
 function MultiSelection({ count }: { count: number }) {
   return (
@@ -301,20 +220,13 @@ function FrameInspector({ frame }: { frame: CanvasFrame }) {
       <Section title="Theme">
         <Segmented
           value={frame.theme ?? "inherit"}
-          options={themeOptions(true) as { value: "inherit" | "light" | "dark"; label?: string; icon?: React.ReactNode; title?: string }[]}
+          options={FRAME_THEMES}
           onChange={(v) => update({ theme: v === "inherit" ? null : v })}
         />
         <p className="faint" style={{ margin: "8px 0 0" }}>
           {frame.theme ? `Always rendered ${frame.theme}.` : "Follows the canvas theme."}
         </p>
       </Section>
-      <Section title={<span className="node-head"><ImagePlus size={14} className="faint" /> Shot</span>}>
-        <p className="faint" style={{ margin: "0 0 8px" }}>This frame on a shader or gradient, framed for X and LinkedIn.</p>
-        <button className="btn outline" style={{ width: "100%" }} onClick={() => openShot(frame.frameName)}>
-          <ImagePlus size={14} /> Make a shot
-        </button>
-      </Section>
-      <BackgroundSection parentId={frame.id} />
       <CodeSection id={frame.id} />
     </>
   );
@@ -363,9 +275,7 @@ function NodeInspector({ node }: { node: CanvasNode }) {
       {node.kind === "component" && <PropsSection node={node} spec={spec} />}
       {node.kind === "element" && <AttributesSection node={node} />}
       {(textOnly || (spec?.acceptsChildren && node.children.length === 0)) && <ContentSection node={node} />}
-      <MotionSection node={node} />
       {showLayout && <StyleSections node={node} component={isComponent} />}
-      {node.kind === "element" && <BackgroundSection parentId={node.id} />}
       <CodeSection id={node.id} />
     </>
   );
@@ -385,23 +295,8 @@ function PropsSection({ node, spec }: { node: CanvasNode; spec?: ComponentSpec }
   const specs = (spec?.props ?? []).filter((p) => p.name !== "className" && p.name !== "children");
   const extra = Object.keys(node.props).filter((k) => k !== "className" && k !== "children" && k !== "data-name" && !specs.some((p) => p.name === k));
   if (!specs.length && !extra.length) return null;
-  const presets = spec?.presets ?? [];
-  const activePreset = presets.find((p) => Object.entries(p.props).every(([k, v]) => same(literalOf(node.props[k]) ?? specs.find((x) => x.name === k)?.default, v)));
   return (
     <Section title="Props">
-      {presets.length > 0 && (
-        <div className="prop" style={{ marginBottom: 6 }}>
-          <label>Preset</label>
-          <Select
-            value={activePreset?.name ?? ""}
-            placeholder="Custom"
-            options={presets.map((p) => ({ value: p.name, label: p.name }))}
-            onChange={(name) => name && run({ op: "apply_preset", canvas, id: node.id, preset: name }, { select: false })}
-            ariaLabel="Preset"
-          />
-          <span style={{ width: 22 }} />
-        </div>
-      )}
       {specs
         .filter((p) => !p.advanced)
         .map((p) => (
@@ -521,38 +416,6 @@ function ContentSection({ node }: { node: CanvasNode }) {
   return (
     <Section title="Content">
       <TextField multiline value={text} placeholder="Text" onCommit={(v) => run({ op: "set_text", canvas, id: node.id, text: v }, { select: false })} ariaLabel="Text content" />
-    </Section>
-  );
-}
-
-/** Shader (or any library) components that can fill a frame or layer. */
-function BackgroundSection({ parentId }: { parentId: string }) {
-  const canvas = useStore((s) => s.canvas)!;
-  const run = useStore((s) => s.run);
-  const components = useStore((s) => s.components);
-  const shaders = components.filter((c) => c.library && c.acceptsClassName && c.presets?.length);
-  const [shader, setShader] = useState("");
-  if (!shaders.length) return null;
-  const spec = shaders.find((c) => c.name === shader);
-  return (
-    <Section title={<span className="node-head"><Waves size={14} className="faint" /> Shader background</span>}>
-      <div className="grid2" style={{ gridTemplateColumns: "1fr auto" }}>
-        <Select
-          value={shader}
-          placeholder="Choose a shader"
-          options={shaders.map((c) => ({ value: c.name, label: pretty(c.name), hint: `${c.presets!.length} presets`, icon: <Waves size={13} /> }))}
-          onChange={setShader}
-          ariaLabel="Shader"
-        />
-        <button
-          className="btn primary"
-          disabled={!spec}
-          onClick={() => spec && run({ op: "add_background", canvas, parent: parentId, component: spec.name })}
-        >
-          Add
-        </button>
-      </div>
-      <p className="faint" style={{ margin: "8px 0 0" }}>Fills the layer behind its content. Pick a preset in its props after.</p>
     </Section>
   );
 }

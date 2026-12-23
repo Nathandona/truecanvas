@@ -107,103 +107,6 @@ export class Screenshotter {
     if (b) await (await b).close().catch(() => {});
   }
 
-  /**
-   * A page that says when it's ready (`window.__shotReady`), at an exact
-   * size: shots, rendered by Truecanvas's own compositor. WebGL draws in
-   * software (SwiftShader), so it works without a GPU.
-   */
-  async render(url: string, viewport: { width: number; height: number }, scale: number): Promise<Buffer> {
-    return this.withContext({ viewport, deviceScaleFactor: scale, colorScheme: "light" }, async (ctx) => {
-      const page = await ctx.newPage();
-      await page.goto(url, { waitUntil: "load", timeout: 30_000 });
-      const state = await page
-        .waitForFunction(() => (window as unknown as { __shotReady?: boolean; __shotError?: string }).__shotReady || (window as unknown as { __shotError?: string }).__shotError, undefined, { timeout: 30_000 })
-        .then((h) => h.jsonValue());
-      if (typeof state === "string") throw new Error(`The shot couldn't render: ${state}`);
-      await page.evaluate(() => document.fonts.ready);
-      return await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: viewport.width, height: viewport.height } });
-    });
-  }
-
-  /**
-   * A video, frame by frame: the page runs on a virtual clock (Playwright's,
-   * which drives timers, requestAnimationFrame and performance.now in every
-   * frame, the app's included) and CSS and Web Animations are paused and moved
-   * to the same time, so each frame is exact however slow the machine is.
-   * Before each screenshot, `at(i)` sets the compositor's time and how far the
-   * app's page is scrolled.
-   */
-  async record(
-    url: string,
-    viewport: { width: number; height: number },
-    opts: {
-      frames: number;
-      fps: number;
-      image: "jpeg" | "png";
-      /** which frame of the page is the app's */
-      isApp: (url: string) => boolean;
-      at: (i: number) => { t: number; scroll: number };
-      onFrame: (img: Buffer, i: number) => Promise<void>;
-    },
-  ): Promise<void> {
-    return this.withContext({ viewport, deviceScaleFactor: 1, colorScheme: "light" }, async (ctx) => {
-      await ctx.addInitScript(() => {
-        // CSS and Web Animations follow the virtual clock: paused, then set to their time at each step
-        const started = new WeakMap<Animation, number>();
-        let now = 0;
-        (window as unknown as { __tcRecStep: (ms: number) => void }).__tcRecStep = (ms: number) => {
-          now += ms;
-          for (const a of document.getAnimations()) {
-            if (!started.has(a)) {
-              started.set(a, now - ms - (Number(a.currentTime) || 0));
-              a.pause();
-            }
-            try {
-              a.currentTime = now - started.get(a)!;
-            } catch {
-              /* an animation that can't seek */
-            }
-          }
-        };
-      });
-      await ctx.clock.install({ time: new Date("2026-01-01T09:00:00Z") });
-      const page = await ctx.newPage();
-      await page.goto(url, { waitUntil: "load", timeout: 30_000 });
-      // ready: the compositor and the app's page loaded (in real time: the pages' clock stands still)
-      type Win = { __shotReady?: boolean; __shotError?: string; __tcSetTime?: (t: number) => void; __tcRecStep?: (ms: number) => void };
-      const deadline = Date.now() + 60_000;
-      let app = page.frames().find((f) => opts.isApp(f.url()));
-      for (;;) {
-        const error = await page.evaluate(() => (window as unknown as Win).__shotError).catch(() => undefined);
-        if (error) throw new Error(`The video couldn't render: ${error}`);
-        app = page.frames().find((f) => opts.isApp(f.url()));
-        const ready =
-          !!app &&
-          (await page.evaluate(() => !!(window as unknown as Win).__shotReady).catch(() => false)) &&
-          (await app.evaluate(() => document.readyState === "complete" && !!document.querySelector("[data-tc-frame]")).catch(() => false));
-        if (ready) break;
-        if (Date.now() > deadline) throw new Error("The frame didn't load in time: is the app running?");
-        await new Promise((r) => setTimeout(r, 150));
-      }
-      await app!.evaluate(() => document.fonts.ready);
-      await page.evaluate(() => document.fonts.ready);
-      const step = 1000 / opts.fps;
-      for (let i = 0; i < opts.frames; i++) {
-        const { t, scroll } = opts.at(i);
-        await page.evaluate((t) => (window as unknown as Win).__tcSetTime?.(t), t);
-        await app!.evaluate(
-          ([y, ms]) => {
-            document.documentElement.scrollTop = y;
-            (window as unknown as Win).__tcRecStep?.(ms);
-          },
-          [scroll, i === 0 ? 0 : step] as const,
-        );
-        await page.clock.runFor(step);
-        await opts.onFrame(await page.screenshot(opts.image === "jpeg" ? { type: "jpeg", quality: 92 } : { type: "png" }), i);
-      }
-    });
-  }
-
   /** Screenshot of the [data-tc-frame] element of a page (Assets thumbnails). */
   async element(url: string, viewport: { width: number; height: number }): Promise<Buffer> {
     return this.withContext({ viewport, deviceScaleFactor: 2, colorScheme: "light" }, async (ctx) => {
@@ -251,9 +154,12 @@ export class Screenshotter {
     }
     // entrance animations settle on their final state (see the host's `still` mode)
     await page.waitForFunction(() => (window as unknown as { __tcStill?: boolean }).__tcStill === true, undefined, { timeout: 6_000 }).catch(() => {});
-    // not requestAnimationFrame: a frozen frame holds its callbacks
-    await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 50))));
-    await page.waitForTimeout(150);
+    // fonts and images, instead of a fixed wait (not requestAnimationFrame: a frozen frame holds its callbacks)
+    await page.evaluate(() => {
+      const images = Array.from(document.images).filter((img) => !img.complete);
+      const loaded = Promise.all(images.map((img) => new Promise((r) => ((img.onload = r), (img.onerror = r)))));
+      return Promise.race([Promise.all([document.fonts.ready, loaded]), new Promise((r) => setTimeout(r, 3000))]);
+    });
     return page;
   }
 

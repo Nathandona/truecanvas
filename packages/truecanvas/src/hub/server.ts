@@ -37,25 +37,18 @@ export interface HubNotice {
   text: string;
 }
 
-/** A project's live session, as its Truecanvas reports it (share/session.ts). */
-export interface HubSession {
-  canvas: string;
-  status: "connecting" | "live" | "reconnecting" | "stopped";
-  url: string;
-  error: string | null;
-  people: { id: string; name: string; kind: "client" | "studio"; color: string }[];
-}
-
 export interface HubOptions {
   port: number;
   /** the truecanvas CLI that starts projects without their own copy */
   cli: string;
-  /** stop a project's app after this many minutes unused (not the active tab, no agent calls); 0 never. Default 30, or TRUECANVAS_IDLE_MINUTES. */
+  /** stop a project's app after this many minutes unused (not the active tab, no agent calls); 0 never. Default 10, or TRUECANVAS_IDLE_MINUTES. */
   idleMinutes?: number;
   /** a problem to show at the top of the window (the desktop app: Node isn't installed) */
   notice?: string | null;
   /** a client commented (the desktop app shows a notification) */
   onNotice?: (n: HubNotice) => void;
+  /** projects were added, opened or closed (the desktop app refreshes its tray menu) */
+  onChange?: () => void;
   /** Quit from the window: the host decides (the desktop app quits itself). Default: stop every project and exit. */
   onQuit?: () => void;
   /** handle SIGINT and SIGTERM (default true; a host with its own lifecycle passes false) */
@@ -83,11 +76,12 @@ export async function startHub(opts: HubOptions) {
   const broadcast = () => {
     for (const res of clients) res.write(`data: {"type":"state"}\n\n`);
     for (const fn of toolListeners) fn();
+    opts.onChange?.();
   };
   const runner = new Runner(opts.cli, broadcast, origin);
 
   // ---------- idle projects: stop their app to free memory ----------
-  const idleMs = (opts.idleMinutes ?? Number(process.env.TRUECANVAS_IDLE_MINUTES ?? 30)) * 60_000;
+  const idleMs = (opts.idleMinutes ?? Number(process.env.TRUECANVAS_IDLE_MINUTES ?? 10)) * 60_000;
   const lastUsed = new Map<string, number>();
   const used = (dir: string | null) => {
     if (dir) lastUsed.set(dir, Date.now());
@@ -110,54 +104,14 @@ export async function startHub(opts: HubOptions) {
   /** a request (from the CLI, or a notification) to show a project's tab in the window, and maybe one of its canvases */
   let focus: { path: string; at: number; canvas?: string } | null = null;
 
-  // ---------- live sessions: each project's Truecanvas runs its own; the hub asks it ----------
-  /** A running project's live sessions (empty when it isn't running or doesn't answer quickly). */
-  async function sessionsOf(dir: string): Promise<HubSession[]> {
-    const r = runner.running.get(dir);
-    if (!r || r.status !== "ready") return [];
-    try {
-      const res = await fetch(`http://localhost:${r.editorPort}/api/session`, { signal: AbortSignal.timeout(800) });
-      return res.ok ? ((await res.json()) as { sessions: HubSession[] }).sessions.filter((s) => s.status !== "stopped") : [];
-    } catch {
-      return [];
-    }
-  }
-
-  /**
-   * Starts or stops a project's live session (the active project by default):
-   * "toggle" stops it when one runs, else starts one on the canvas open in its
-   * editor (or `canvas`).
-   */
-  async function sessionAction(action: "start" | "stop" | "toggle", dir = active, canvas?: string): Promise<HubSession[]> {
-    if (!dir) throw new Error("Open a project first.");
-    const r = runner.running.get(dir);
-    if (!r || r.status !== "ready") throw new Error("Open the project first: its Truecanvas runs the session.");
-    const live = await sessionsOf(dir);
-    const start = action === "start" || (action === "toggle" && !live.length);
-    const res = await fetch(`http://localhost:${r.editorPort}/api/session/${start ? "start" : "stop"}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(canvas ? { canvas } : {}),
-      signal: AbortSignal.timeout(30_000),
-    });
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) throw new Error(data.error ?? `${res.status} ${res.statusText}`);
-    used(dir);
-    broadcast();
-    return sessionsOf(dir);
-  }
-
   async function state() {
     const memory = await runner.memory();
-    const running = [...runner.running.keys()];
-    const live = await Promise.all(running.map(async (dir) => [dir, await sessionsOf(dir)] as const));
     return {
       origin,
       version,
       active,
       focus,
       notice: opts.notice ?? null,
-      liveSession: { available: true, sessions: Object.fromEntries(live.filter(([, s]) => s.length)) as Record<string, HubSession[]> },
       projects: store.all().map((p) => {
         const r = runner.running.get(p.path);
         const m = memory[p.path];
@@ -407,17 +361,6 @@ export async function startHub(opts: HubOptions) {
         opts.onNotice?.({ path: p.path, project: p.name, canvas: String(body.canvas), name: String(body.name).slice(0, 80), text: String(body.text ?? "").slice(0, 300) });
         return json(res, 200, { ok: true });
       }
-      case "POST /api/hub/session": {
-        // { action: start | stop | toggle, path?: the project (default the active one), canvas? }
-        const action = body.action === "start" || body.action === "stop" ? body.action : "toggle";
-        try {
-          const sessions = await sessionAction(action, body.path ? String(body.path) : active, body.canvas ? String(body.canvas) : undefined);
-          return json(res, 200, { sessions });
-        } catch (err) {
-          // not open, no link yet, no review site: the tray shows the reason
-          return json(res, 400, { error: (err as Error).message });
-        }
-      }
       case "POST /api/hub/quit":
         json(res, 200, { ok: true });
         if (opts.onQuit) return opts.onQuit();
@@ -489,16 +432,6 @@ export async function startHub(opts: HubOptions) {
       used(dir);
       focus = { path: dir, at: Date.now(), ...(canvas ? { canvas } : {}) };
       broadcast();
-    },
-    /** live sessions: clients follow a project's open canvas live on its share link */
-    liveSession: {
-      available: true as boolean,
-      /** the project's running sessions (the active project by default) */
-      sessions: (dir: string | null = active) => (dir ? sessionsOf(dir) : Promise.resolve([] as HubSession[])),
-      /** stops the project's session if one runs, else starts one on the canvas open in its editor */
-      async toggle(dir: string | null = active, canvas?: string): Promise<HubSession[]> {
-        return sessionAction("toggle", dir, canvas);
-      },
     },
   };
 }

@@ -14,26 +14,24 @@ export function frameLabels(changes: { label: string }[]): string[] {
  * for one frame; "Update Home, Pricing" with one line per frame otherwise.
  */
 export function draftMessage(pages: PageReview[]): string {
-  const frames = pages.flatMap((p) => p.frames.map((f) => ({ page: p.canvas, ...f, labels: frameLabels(f.changes) })));
+  // "Edited in code" says nothing a commit doesn't already say
+  const frames = pages.flatMap((p) => p.frames.map((f) => ({ page: p.canvas, ...f, labels: frameLabels(f.changes).filter((l) => l !== "Edited in code") })));
   if (!frames.length) return "";
   const summary = (f: (typeof frames)[number]) => {
-    if (f.status === "added") return `add ${f.name}`;
-    if (f.status === "removed") return `remove ${f.name}`;
-    if (!f.labels.length) return `update ${f.name}`;
     const shown = f.labels.slice(0, 3).map(lc).join(", ");
     return f.labels.length > 3 ? `${shown} and ${f.labels.length - 3} more` : shown;
   };
   if (frames.length === 1) {
     const f = frames[0];
-    if (f.status !== "changed") return capitalize(summary(f));
-    return `${f.name}: ${summary(f)}`;
+    if (f.status === "added") return `Add ${f.name}`;
+    if (f.status === "removed") return `Remove ${f.name}`;
+    return f.labels.length ? `${f.name}: ${summary(f)}` : `Update ${f.name}`;
   }
   const title = `Update ${[...new Set(frames.map((f) => f.name))].slice(0, 3).join(", ")}${frames.length > 3 ? ` and ${frames.length - 3} more` : ""}`;
-  const body = frames.map((f) => `- ${f.name}: ${summary(f)}`);
-  return `${title}\n\n${body.join("\n")}`;
+  // the title already names the frames: only list what adds to it
+  const body = frames.flatMap((f) => (f.status !== "changed" ? [`- ${f.name}: ${f.status}`] : f.labels.length ? [`- ${f.name}: ${summary(f)}`] : []));
+  return body.length ? `${title}\n\n${body.join("\n")}` : title;
 }
-
-const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 const slug = (s: string) =>
   s

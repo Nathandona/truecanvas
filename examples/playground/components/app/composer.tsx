@@ -1,4 +1,5 @@
-import { ArrowUp, Box, Code, Paperclip, Sparkles } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowUp02Icon, Attachment01Icon, PackageIcon, SourceCodeIcon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/cn";
 
 export type ComposerProps = {
@@ -31,22 +32,22 @@ export function Composer({
       <div className="min-h-9 px-1 text-[13px] text-text-subtle">{placeholder}</div>
       <div className="flex items-center gap-1 text-[12px] text-text-muted">
         <button type="button" aria-label="Attach" className="flex size-6 items-center justify-center rounded-md hover:bg-muted hover:text-text">
-          <Paperclip className="size-3.5" strokeWidth={1.75} />
+          <HugeiconsIcon icon={Attachment01Icon} className="size-3.5" strokeWidth={1.75} />
         </button>
         <span className="flex h-6 items-center gap-1.5 rounded-md px-1.5 hover:bg-muted">
-          <Box className="size-3.5" strokeWidth={1.75} />
+          <HugeiconsIcon icon={PackageIcon} className="size-3.5" strokeWidth={1.75} />
           {environment}
         </span>
         <span className="flex h-6 items-center gap-1.5 rounded-md px-1.5 hover:bg-muted">
-          <Code className="size-3.5" strokeWidth={1.75} />
+          <HugeiconsIcon icon={SourceCodeIcon} className="size-3.5" strokeWidth={1.75} />
           {repository}
         </span>
         <span className="ml-auto flex h-6 items-center gap-1.5 rounded-md px-1.5 hover:bg-muted">
-          <Sparkles className="size-3.5" strokeWidth={1.75} />
+          <HugeiconsIcon icon={SparklesIcon} className="size-3.5" strokeWidth={1.75} />
           {model}
         </span>
         <button type="button" aria-label="Send" className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-fg hover:opacity-90">
-          <ArrowUp className="size-3.5" strokeWidth={2} />
+          <HugeiconsIcon icon={ArrowUp02Icon} className="size-3.5" strokeWidth={2} />
         </button>
       </div>
     </div>

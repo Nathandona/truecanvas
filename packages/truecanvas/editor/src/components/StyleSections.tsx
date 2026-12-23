@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowRight, Grid2x2, Minus, Plus, Scan, Square, WrapText } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowRight, Grid2x2, Minus, Plus, Scan, Square, WrapText } from "./icons";
 import { useStore } from "../lib/store";
 import type { CanvasNode, TokenData } from "../lib/api";
 import {

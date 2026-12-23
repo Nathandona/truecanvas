@@ -17,6 +17,4 @@ contextBridge.exposeInMainWorld("truecanvasDesktop", {
   },
   /** stops the projects, installs the downloaded version and reopens */
   restartToUpdate: (): Promise<void> => ipcRenderer.invoke("truecanvas:restart-to-update"),
-  /** start or stop a live session for the active project's open canvas: its running sessions after */
-  liveSession: (): Promise<{ canvas: string; status: string; url: string }[]> => ipcRenderer.invoke("truecanvas:live-session"),
 });

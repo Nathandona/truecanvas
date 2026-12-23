@@ -1,4 +1,5 @@
-import { Ellipsis, GitPullRequest, Lock } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { GitPullRequestIcon, MoreHorizontalIcon, SquareLock02Icon } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 
@@ -40,16 +41,16 @@ export function PageHeader({
         <Badge tone={badge.tone}>{badge.label}</Badge>
         {pullRequests > 0 && (
           <span className="flex items-center gap-1 text-[12px] tabular-nums">
-            <GitPullRequest className="size-3.5" strokeWidth={1.75} />
+            <HugeiconsIcon icon={GitPullRequestIcon} className="size-3.5" strokeWidth={1.75} />
             {pullRequests}
           </span>
         )}
-        {isPrivate && <Lock className="size-3.5" strokeWidth={1.75} />}
+        {isPrivate && <HugeiconsIcon icon={SquareLock02Icon} className="size-3.5" strokeWidth={1.75} />}
         {participants && (
           <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-text-muted">{participants}</span>
         )}
         <button type="button" aria-label="More" className="flex size-6 items-center justify-center rounded-md hover:bg-muted hover:text-text">
-          <Ellipsis className="size-4" />
+          <HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" />
         </button>
       </div>
     </header>

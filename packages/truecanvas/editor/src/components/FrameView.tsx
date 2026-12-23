@@ -42,6 +42,8 @@ export const FrameView = memo(function FrameView({ frame, x: posX, y: posY, widt
   const motionPaused = useStore((s) => s.motionPaused);
   const deviceChrome = useStore((s) => s.deviceChrome);
   const playing = useStore((s) => s.playing === frame.frameName);
+  // still by default: animations and shaders run only where someone is watching or using the page
+  const still = motionPaused && !playing && !interactive;
   const wasPlaying = useRef(false);
   useEffect(() => {
     if (!ready || wasPlaying.current === playing) return;
@@ -52,8 +54,8 @@ export const FrameView = memo(function FrameView({ frame, x: posX, y: posY, widt
     if (ready) send(frame.frameName, { type: "tc:theme", theme });
   }, [theme, ready, frame.frameName]);
   useEffect(() => {
-    if (ready) send(frame.frameName, { type: "tc:motion", paused: motionPaused });
-  }, [motionPaused, ready, frame.frameName]);
+    if (ready) send(frame.frameName, { type: "tc:motion", paused: still });
+  }, [still, ready, frame.frameName]);
   const hiddenKeys = useStore((s) => s.hidden);
   const index = useStore((s) => s.index);
   const hiddenIds = useMemo(() => {
@@ -65,7 +67,7 @@ export const FrameView = memo(function FrameView({ frame, x: posX, y: posY, widt
     if (ready) send(frame.frameName, { type: "tc:hidden", ids: hiddenIds ? hiddenIds.split(",").map(rawId) : [] });
   }, [hiddenIds, ready, frame.frameName]);
   const device = findDevice(frame.device);
-  const chrome = deviceChrome && device && device.kind !== "desktop" ? device : null;
+  const chrome = deviceChrome && device && device.statusBar > 0 ? device : null;
 
   const height = pos.height ?? (playing ? playHeight(frame) : (measured ?? 360));
   // ready and at its real size: until then the page stays hidden under the shimmer
@@ -81,8 +83,8 @@ export const FrameView = memo(function FrameView({ frame, x: posX, y: posY, widt
   const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   return (
     <div
-      className={`frame-box${dark ? " dark" : ""}${chrome ? " device" : ""}${playing ? " playing" : ""}`}
-      style={{ left: pos.x, top: pos.y, width: pos.width, height, borderRadius: chrome ? chrome.radius : undefined }}
+      className={`frame-box${dark ? " dark" : ""}${playing ? " playing" : ""}`}
+      style={{ left: pos.x, top: pos.y, width: pos.width, height }}
     >
       {live && (
         <iframe
@@ -93,7 +95,7 @@ export const FrameView = memo(function FrameView({ frame, x: posX, y: posY, widt
           onLoad={() => setTimeout(() => void refreshRects(new Set([frame.frameName])), 50)}
         />
       )}
-      {chrome && <DeviceChrome device={chrome} dark={dark} />}
+      {chrome && <StatusBar device={chrome} dark={dark} />}
       {/* fades out once the page is ready and has its real height, so nothing jumps */}
       <div className={`placeholder${settled ? " gone" : ""}`} aria-hidden>
         {appStatus === "starting" ? "Starting the app…" : appStatus === "down" ? "Waiting for the app…" : ""}
@@ -108,38 +110,29 @@ export const FrameView = memo(function FrameView({ frame, x: posX, y: posY, widt
   );
 });
 
-/** Status bar, dynamic island and home indicator, drawn over the frame (not part of your app). */
-function DeviceChrome({ device, dark }: { device: Device; dark: boolean }) {
+/** The system status bar, notch included, drawn over the frame (not part of your app). */
+function StatusBar({ device, dark }: { device: Device; dark: boolean }) {
   const ink = dark ? "#fff" : "#000";
   return (
-    <div className="device-chrome" aria-hidden>
-      {device.statusBar > 0 && (
-        <div className="status-bar" style={{ height: device.statusBar, color: ink, padding: device.island ? "0 32px 0 46px" : "0 20px" }}>
-          <span className="time">9:41</span>
-          {device.island && <span className="island" />}
-          <span className="icons">
-            <svg width="18" height="11" viewBox="0 0 18 11" fill={ink}>
-              <rect x="0" y="7" width="3" height="4" rx="1" />
-              <rect x="5" y="5" width="3" height="6" rx="1" />
-              <rect x="10" y="2.5" width="3" height="8.5" rx="1" />
-              <rect x="15" y="0" width="3" height="11" rx="1" />
-            </svg>
-            <svg width="16" height="11" viewBox="0 0 16 11" fill={ink}>
-              <path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.1-1.2A10.2 10.2 0 0 0 8 .5C5.3.5 2.8 1.5.9 3.4L2 4.6a8.6 8.6 0 0 1 6-2.4zm0 3.3c1.4 0 2.6.5 3.6 1.4l1.1-1.2A7 7 0 0 0 8 3.8a7 7 0 0 0-4.7 1.9l1.1 1.2c1-.9 2.2-1.4 3.6-1.4zm0 3.3c.5 0 1 .2 1.3.5L8 10.8 6.7 9.3c.3-.3.8-.5 1.3-.5z" />
-            </svg>
-            <svg width="26" height="12" viewBox="0 0 26 12" fill="none">
-              <rect x=".5" y=".5" width="22" height="11" rx="3.5" stroke={ink} strokeOpacity=".4" />
-              <rect x="2" y="2" width="19" height="8" rx="2" fill={ink} />
-              <path d="M24 4v4c.8-.3 1.3-1.1 1.3-2S24.8 4.3 24 4z" fill={ink} fillOpacity=".5" />
-            </svg>
-          </span>
-        </div>
-      )}
-      {device.homeIndicator > 0 && (
-        <div className="home-indicator" style={{ height: device.homeIndicator }}>
-          <span style={{ background: ink, width: device.kind === "tablet" ? 300 : 134 }} />
-        </div>
-      )}
+    <div className="status-bar" aria-hidden style={{ height: device.statusBar, color: ink, padding: device.island ? "0 32px 0 46px" : "0 20px" }}>
+      <span className="time">9:41</span>
+      {device.island && <span className="island" />}
+      <span className="icons">
+        <svg width="18" height="11" viewBox="0 0 18 11" fill={ink}>
+          <rect x="0" y="7" width="3" height="4" rx="1" />
+          <rect x="5" y="5" width="3" height="6" rx="1" />
+          <rect x="10" y="2.5" width="3" height="8.5" rx="1" />
+          <rect x="15" y="0" width="3" height="11" rx="1" />
+        </svg>
+        <svg width="16" height="11" viewBox="0 0 16 11" fill={ink}>
+          <path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.1-1.2A10.2 10.2 0 0 0 8 .5C5.3.5 2.8 1.5.9 3.4L2 4.6a8.6 8.6 0 0 1 6-2.4zm0 3.3c1.4 0 2.6.5 3.6 1.4l1.1-1.2A7 7 0 0 0 8 3.8a7 7 0 0 0-4.7 1.9l1.1 1.2c1-.9 2.2-1.4 3.6-1.4zm0 3.3c.5 0 1 .2 1.3.5L8 10.8 6.7 9.3c.3-.3.8-.5 1.3-.5z" />
+        </svg>
+        <svg width="26" height="12" viewBox="0 0 26 12" fill="none">
+          <rect x=".5" y=".5" width="22" height="11" rx="3.5" stroke={ink} strokeOpacity=".4" />
+          <rect x="2" y="2" width="19" height="8" rx="2" fill={ink} />
+          <path d="M24 4v4c.8-.3 1.3-1.1 1.3-2S24.8 4.3 24 4z" fill={ink} fillOpacity=".5" />
+        </svg>
+      </span>
     </div>
   );
 }

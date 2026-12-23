@@ -84,19 +84,9 @@ A static build is any folder with an `index.html`. Clean URLs and `404.html` wor
 
 Agents pass the same thing to `share_canvas` as `live`.
 
-## Live sessions
+## Who's looking
 
-While a session runs, everyone with access to the link sees the canvas live from the studio's app instead of the frozen frames, and the frames follow the studio's edits (the dev server's hot reload comes through). Everyone sees who's here and each other's cursors, and comments arrive as they're written.
-
-```sh
-npx truecanvas share home --session      # until Ctrl+C; the canvas needs a link first
-```
-
-The editor's **Go live** button (next to Share), the desktop app's tray, and agents (`start_session`, `stop_session`) start and stop it too.
-
-How it works: each link has a room, a Durable Object (`src/room.ts`) holding the people looking at it over WebSockets. The studio's Truecanvas joins it as the session's host with the studio token. Viewers' requests to the link's session host, `<key>-session<LIVE_HOST_SUFFIX>`, are tunneled through the room to Truecanvas, which answers from the project's dev server only: paths, never another host or port. The session host has the same gate as live sites. When the studio stops (or goes offline), viewers fall back to the latest published version.
-
-It needs `LIVE_HOST_SUFFIX` and its routes (step 1), and the `ROOM` Durable Object, declared in `wrangler.jsonc`: copy its `durable_objects` and `migrations` blocks into `wrangler.local.jsonc`. The first deploy with them creates the class. On the free plan an idle room costs nothing (WebSocket hibernation); each tunneled request counts as a Worker request plus a Durable Object request, so a page of a Next.js dev server (around 20 to 100 files) uses that many of the 100,000 daily requests of each.
+Each link has a room, a Durable Object (`src/room.ts`) holding the people looking at it over WebSockets: they see who's here and each other's cursors, and comments arrive as they're written. It's declared in `wrangler.jsonc`: copy its `durable_objects` and `migrations` blocks into `wrangler.local.jsonc`. The first deploy with them creates the class. On the free plan an idle room costs nothing (WebSocket hibernation).
 
 ## Moving from the Vercel version
 

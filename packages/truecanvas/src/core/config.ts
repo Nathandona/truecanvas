@@ -54,8 +54,6 @@ export function loadConfig(root: string, overrides: Partial<TruecanvasConfig> = 
   const vite = framework === "vite";
   const appDir = file.appDir ?? (vite ? (fs.existsSync(path.join(root, "src")) ? "src" : ".") : fs.existsSync(path.join(root, "src/app")) ? "src/app" : "app");
   const srcPrefix = appDir === "src" || appDir.startsWith("src/") ? "src/" : "";
-  // component libraries we know how to present nicely, picked up when installed
-  const knownLibraries = ["@paper-design/shaders-react"].filter((l) => l in deps);
   return {
     root,
     framework,
@@ -67,7 +65,7 @@ export function loadConfig(root: string, overrides: Partial<TruecanvasConfig> = 
     components: [`${srcPrefix}components/**/*.tsx`],
     darkMode: { strategy: "class", value: "dark" },
     ...file,
-    libraries: [...new Set([...knownLibraries, ...(file.libraries ?? [])])],
+    libraries: file.libraries ?? [],
     ...stripUndefined(overrides),
   };
 }

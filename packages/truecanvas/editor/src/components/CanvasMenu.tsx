@@ -1,6 +1,6 @@
 /* The right-click menu for layers (canvas and layers panel). */
 import { fileName } from "./canvasShared";
-import { Component, ArrowUpFromLine, Play, RotateCcw, Code2, Copy, CopyPlus, CornerLeftUp, ExternalLink, FileCode2, FlaskConical, LayoutList, Trash2 } from "lucide-react";
+import { Component, ArrowUpFromLine, Play, RotateCcw, Code2, Copy, CopyPlus, CornerLeftUp, ExternalLink, FileCode2, FlaskConical, LayoutList, Trash2 } from "./icons";
 import { useStore } from "../lib/store";
 import { applyToPage, exploreCopy, copySelectionCode, deleteSelection, duplicateSelection, kbd, openInEditor, playFrame, replayFrame, selectParent, wrapSelection } from "../lib/actions";
 import { api } from "../lib/api";

@@ -21,16 +21,10 @@ import { componentsDir } from "../core/components.js";
 import { prDesignSection, renderFrame, reviewAll, reviewPage, type PageReview, type PrImage } from "./review.js";
 import type { PullRequest } from "../core/git.js";
 import { readJson } from "./body.js";
-import { addShadcnComponents, installIconLibrary, libraryState, shadcnRegistry } from "../core/libraries.js";
-import { loadIcons, searchIcons } from "../core/icons.js";
-import { shadcnStatus } from "../core/shadcn.js";
 import { createSnapshot, sharesDir } from "../share/snapshot.js";
 import { linkInfo, parseEmails, publishSnapshot, reviewSite, siteFeatures, type Access, type LiveSite } from "../share/publish.js";
 import { canExport, exportSite } from "../share/export.js";
-import { ShotService } from "./shot.js";
-import { normalizeShot } from "../core/shot-model.js";
 import { CommentSync } from "../share/sync.js";
-import { Sessions } from "../share/session.js";
 import { assertCanvasName } from "../core/scaffold.js";
 
 const MIME: Record<string, string> = {
@@ -58,8 +52,6 @@ export async function startServer(ws: Workspace) {
   const shots = new Screenshotter(config.appUrl);
   let prCache: { key: string; at: number; pr: PullRequest | null } | null = null;
   const thumbs = new Thumbnails(ws, shots);
-  // shots: frames staged for social posts (the editor's Shot dialog, the CLI, MCP)
-  const shotService = new ShotService(ws, shots, () => origin);
   // client comments on share links, both ways
   // the Truecanvas window (hub) that started this project hears about them, to notify the studio
   const hub = process.env.TRUECANVAS_HUB_URL;
@@ -90,19 +82,6 @@ export async function startServer(ws: Workspace) {
     for (const res of clients) res.write(data);
   };
   ws.on(broadcast);
-  // live sessions on share links: the room's events go to the editor (cursors, who's here),
-  // and a comment written on the link is pulled in right away instead of at the next poll
-  const sendRaw = (e: unknown) => {
-    const data = `data: ${JSON.stringify(e)}\n\n`;
-    for (const res of clients) res.write(data);
-  };
-  const sessions = new Sessions(path.basename(config.root), config.appUrl, {
-    onEvent: (canvas, e) => {
-      if (e.t === "comments") void commentSync.syncAll();
-      else sendRaw({ type: "room", canvas, event: e });
-    },
-    onState: (s) => sendRaw({ type: "session", session: s }),
-  });
   setInterval(() => {
     for (const res of clients) res.write(": ping\n\n");
     ws.pruneAgents();
@@ -145,7 +124,7 @@ export async function startServer(ws: Workspace) {
           ws.dropAgent(sid);
         }
       };
-      const server = createMcpServer(ws, shots, () => sid, sessions, shotService);
+      const server = createMcpServer(ws, shots, () => sid);
       await server.connect(t);
       transport = t;
     }
@@ -178,14 +157,13 @@ export async function startServer(ws: Workspace) {
       }
       case "GET /api/thumb": {
         const name = url.searchParams.get("component") ?? "";
-        const preset = url.searchParams.get("preset") ?? undefined;
-        const png = await thumbs.get(name, preset);
+        const png = await thumbs.get(name);
         res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=30" });
         return res.end(png);
       }
       // ---------- git ----------
       case "GET /api/git/status":
-        return json(res, 200, { ...(await ws.git.status()), linked: ws.designFiles() });
+        return json(res, 200, { ...(await ws.git.status()), linked: ws.linkedFiles() });
       case "GET /api/git/branches":
         return json(res, 200, await ws.git.branches());
       case "GET /api/git/log": {
@@ -194,11 +172,11 @@ export async function startServer(ws: Workspace) {
       }
       case "POST /api/git/fetch":
         await ws.git.fetch();
-        return json(res, 200, { ...(await ws.git.status()), linked: ws.designFiles() });
+        return json(res, 200, { ...(await ws.git.status()), linked: ws.linkedFiles() });
       case "POST /api/git/commit": {
         const { message, scope } = (await readJson(req)) as { message: string; scope: "canvas" | "all" };
         const status = await ws.git.status();
-        const linked = new Set(ws.designFiles());
+        const linked = new Set(ws.linkedFiles());
         const files = status.files.map((f) => f.path).filter((f) => scope === "all" || f.startsWith(`${config.canvasDir}/`) || linked.has(f));
         const hash = await ws.git.commit(message, files);
         ws.emit({ type: "git" });
@@ -368,29 +346,6 @@ export async function startServer(ws: Workspace) {
         return json(res, 200, readTokenData(config.root));
       case "GET /api/components":
         return json(res, 200, { components: await ws.catalog.load() });
-      // ---------- libraries: icon sets and shadcn/ui ----------
-      case "GET /api/libraries":
-        return json(res, 200, libraryState(config.root));
-      case "GET /api/libraries/shadcn":
-        return json(res, 200, { ...(await shadcnRegistry()), status: shadcnStatus(config.root) });
-      case "GET /api/icons": {
-        const icons = await loadIcons(config.root, url.searchParams.get("library") ?? "");
-        const limit = Math.min(Number(url.searchParams.get("limit")) || 240, 1000);
-        return json(res, 200, searchIcons(icons, url.searchParams.get("q") ?? "", limit));
-      }
-      case "POST /api/libraries/icons": {
-        const { id } = (await readJson(req)) as { id: string };
-        const out = await installIconLibrary(config.root, id);
-        return json(res, 200, { ...out, out: out.out.slice(-4000), state: libraryState(config.root) });
-      }
-      case "POST /api/libraries/shadcn": {
-        const { names } = (await readJson(req)) as { names: string[] };
-        const out = await addShadcnComponents(config.root, Array.isArray(names) ? names.map(String) : []);
-        // new files in components/ui: the catalog picks them up
-        ws.catalog.invalidate();
-        broadcast({ type: "catalog" });
-        return json(res, 200, { ...out, out: out.out.slice(-4000), state: libraryState(config.root) });
-      }
       case "GET /api/events": {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
         res.write(": connected\n\n");
@@ -466,61 +421,6 @@ export async function startServer(ws: Workspace) {
         const site = reviewSite();
         return json(res, 200, { link: site ? await linkInfo(site, path.basename(config.root), canvas).catch(() => null) : null });
       }
-      // ---------- shots ----------
-      case "GET /api/shots": {
-        const canvas = url.searchParams.get("canvas") ?? "";
-        assertCanvasName(canvas);
-        return json(res, 200, { shots: ws.shots.list(canvas) });
-      }
-      case "POST /api/shots": {
-        const { canvas, shot } = (await readJson(req)) as { canvas: string; shot: unknown };
-        assertCanvasName(canvas);
-        return json(res, 200, { shot: ws.shots.save(canvas, shot) });
-      }
-      case "POST /api/shots/delete": {
-        const { canvas, id } = (await readJson(req)) as { canvas: string; id: string };
-        assertCanvasName(canvas);
-        return json(res, 200, { removed: ws.shots.remove(canvas, id) });
-      }
-      case "POST /api/shot/capture": {
-        // the frame as the app renders it, for the editor's live preview (cached)
-        const { canvas, shot, fresh } = (await readJson(req)) as { canvas: string; shot: unknown; fresh?: boolean };
-        assertCanvasName(canvas);
-        const { key, capture } = await shotService.capture(canvas, shot, !!fresh);
-        return json(res, 200, { image: { src: `/api/shot/frame?key=${key}&t=${capture.at}`, width: capture.width, height: capture.height } });
-      }
-      case "GET /api/shot/frame": {
-        const png = shotService.image(url.searchParams.get("key") ?? "");
-        if (!png) return json(res, 404, { error: "Not captured" });
-        res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=600" });
-        return res.end(png);
-      }
-      case "GET /api/shot/job": {
-        const job = shotService.job(url.searchParams.get("id") ?? "");
-        return job ? json(res, 200, job) : json(res, 404, { error: "No such shot" });
-      }
-      case "POST /api/shot/export": {
-        const { canvas, shot } = (await readJson(req)) as { canvas: string; shot: unknown };
-        assertCanvasName(canvas);
-        const out = await shotService.export(canvas, shot);
-        res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store", "x-shot-size": `${out.width}x${out.height}` });
-        return res.end(out.png);
-      }
-      case "GET /api/shot/live": {
-        // the app's page for a frame: the editor's video preview loads it
-        const canvas = url.searchParams.get("canvas") ?? "";
-        assertCanvasName(canvas);
-        return json(res, 200, { src: shotService.liveSrc(canvas, normalizeShot({ frame: url.searchParams.get("frame") ?? "" })) });
-      }
-      case "POST /api/shot/video": {
-        const { canvas, shot } = (await readJson(req)) as { canvas: string; shot: unknown };
-        assertCanvasName(canvas);
-        const out = await shotService.video(canvas, shot);
-        res.writeHead(200, { "content-type": out.ext === "mp4" ? "video/mp4" : "video/webm", "cache-control": "no-store", "x-shot-size": `${out.width}x${out.height}`, "x-shot-ext": out.ext });
-        return res.end(out.data);
-      }
-      case "GET /api/shot/progress":
-        return json(res, 200, { progress: shotService.videoProgress(url.searchParams.get("canvas") ?? "") });
       case "GET /api/share/progress":
         return json(res, 200, { step: shareStep });
       case "POST /api/share/snapshot": {
@@ -564,40 +464,6 @@ export async function startServer(ws: Workspace) {
           built?.cleanup();
           shareStep = null;
         }
-      }
-      // live sessions: clients follow the canvas live on its link (editor button, CLI, MCP, desktop tray)
-      case "GET /api/session":
-        return json(res, 200, { sessions: sessions.list() });
-      case "POST /api/session/start": {
-        // no canvas (the desktop tray): the one open in the editor
-        const body = (await readJson(req)) as { canvas?: string; name?: string };
-        const canvas = body.canvas ?? ws.selection.canvas ?? ws.canvases()[0];
-        if (!canvas) return json(res, 400, { error: "No canvas to share live yet." });
-        assertCanvasName(canvas);
-        // no link yet: share it first (the site's default access), so Go live is one click
-        const share = async () => {
-          const site = reviewSite();
-          if (!site) return;
-          const { dir, manifest } = await createSnapshot(ws, shots, canvas, {});
-          await publishSnapshot(site, dir, manifest, {});
-          commentSync.forget(canvas);
-        };
-        return json(res, 200, { session: await sessions.start(canvas, { name: body.name, share }) });
-      }
-      case "POST /api/session/stop": {
-        // no canvas: every session of the project
-        const { canvas } = (await readJson(req)) as { canvas?: string };
-        if (canvas) return json(res, 200, { stopped: sessions.stop(canvas) });
-        const any = sessions.list().length > 0;
-        sessions.stopAll();
-        return json(res, 200, { stopped: any });
-      }
-      case "POST /api/session/cursor": {
-        // the studio's cursor in the editor, in canvas coordinates (null: it left the canvas)
-        const { canvas, x, y } = (await readJson(req)) as { canvas: string; x: number | null; y: number | null };
-        const on = typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y);
-        sessions.get(canvas)?.cursor(on ? x : null, on ? y : null);
-        return json(res, 200, { ok: true });
       }
       case "POST /api/source": {
         const { canvas, id } = (await readJson(req)) as { canvas: string; id: string };
@@ -746,7 +612,6 @@ export async function startServer(ws: Workspace) {
   });
 
   const shutdown = async () => {
-    sessions.stopAll();
     commentSync.stop();
     await shots.close();
     for (const t of transports.values()) await t.close().catch(() => {});

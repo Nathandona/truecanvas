@@ -116,18 +116,12 @@ export interface PropSpec {
   typeText: string;
 }
 
-export interface Preset {
-  name: string;
-  props: Record<string, string | number | boolean | (string | number | boolean)[]>;
-}
-
 export interface ComponentSpec {
   name: string;
   /** project-relative file, or the package name for library components */
   file: string;
   /** set for components from npm packages: the import specifier */
   library?: string;
-  presets?: Preset[];
   description?: string;
   props: PropSpec[];
   acceptsClassName: boolean;

@@ -127,7 +127,7 @@ export async function sendLinkEmail(env: ReviewEnv, to: string, subject: string,
   const b = brand(env);
   const text = `${intro}\n\n${action}: ${link}\n\n${b.name}`;
   const logo = b.logo && /^https:\/\//.test(b.logo) ? `<img src="${esc(b.logo)}" alt="" height="28" style="height:28px;width:auto;border-radius:7px;vertical-align:middle;margin-right:10px">` : "";
-  const html = `<!doctype html><html><head><meta name="color-scheme" content="light"></head><body style="margin:0;padding:32px 16px;background:#f3f2ef;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;color:#1c1b19">
+  const html = `<!doctype html><html><head><meta name="color-scheme" content="light"></head><body style="margin:0;padding:32px 16px;background:#f3f2ef;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;color:#1c1b19">
 <div style="max-width:460px;margin:0 auto">
 <p style="margin:0 0 18px;text-align:center;font-weight:600;font-size:15px">${logo}${esc(b.name)}</p>
 <div style="background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:16px;padding:32px 28px;box-shadow:0 8px 24px -12px rgba(0,0,0,.12)">
