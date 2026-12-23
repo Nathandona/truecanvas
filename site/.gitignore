@@ -42,3 +42,6 @@ next-env.d.ts
 
 # Truecanvas (generated dev-only route)
 /app/truecanvas/
+
+# wrangler
+.wrangler

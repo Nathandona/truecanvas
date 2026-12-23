@@ -1,11 +1,33 @@
-/** The Truecanvas mark (a coral T) and wordmark. */
-export function Logo({ size = 22, wordmark = true }: { size?: number; wordmark?: boolean }) {
+const CLOTH = {
+  small: "M90.86 25.84L105.02 11.68A32.50 32.50 0 0 1 150.98 11.68L165.81 26.51C158.01 41.18 147.67 53.32 136.03 64.15C123.31 49.05 109.02 35.51 90.86 25.84ZM230.16 90.86L244.32 105.02A32.50 32.50 0 0 1 244.32 150.98L229.49 165.81C214.82 158.01 202.68 147.67 191.85 136.03C206.95 123.31 220.49 109.02 230.16 90.86ZM26.51 90.19C41.18 97.99 53.32 108.33 64.15 119.97C49.05 132.69 35.51 146.98 25.84 165.14L11.68 150.98A32.50 32.50 0 0 1 11.68 105.02ZM77.72 135.90C87.83 148.68 97.13 162.25 106.93 175.33C94.55 186.59 83.55 199.21 75.34 214.64L40.69 179.99C50.08 162.34 63.14 148.35 77.72 135.90ZM119.97 191.85C132.69 206.95 146.98 220.49 165.14 230.16L150.98 244.32A32.50 32.50 0 0 1 105.02 244.32L90.19 229.49C97.99 214.82 108.33 202.68 119.97 191.85Z",
+  large: "M86.34 30.36L102.19 14.51A36.50 36.50 0 0 1 153.81 14.51L170.49 31.19C162.66 48.71 150.80 62.20 137.11 73.86C123.58 55.96 108.06 40.07 86.34 30.36ZM225.64 86.34L241.49 102.19A36.50 36.50 0 0 1 241.49 153.81L224.81 170.49C207.29 162.66 193.80 150.80 182.14 137.11C200.04 123.58 215.93 108.06 225.64 86.34ZM31.19 85.51C48.71 93.34 62.20 105.20 73.86 118.89C55.96 132.42 40.07 147.94 30.36 169.66L14.51 153.81A36.50 36.50 0 0 1 14.51 102.19ZM81.31 128.16C92.09 142.32 101.58 157.77 111.85 172.44C97.55 184.38 85.13 198.19 77.03 216.33L38.84 178.14C48.36 156.85 63.83 141.51 81.31 128.16ZM118.89 182.14C132.42 200.04 147.94 215.93 169.66 225.64L153.81 241.49A36.50 36.50 0 0 1 102.19 241.49L85.51 224.81C93.34 207.29 105.20 193.80 118.89 182.14Z",
+};
+const THREAD = {
+  small: "M180.66 41.36L215.31 76.01C202.53 100.04 182.96 117.27 161.97 133.10C176.62 151.87 192.83 169.06 214.64 180.66L179.99 215.31C119.37 183.07 101.99 107.58 41.36 75.34L76.01 40.69C100.04 53.47 117.27 73.04 133.10 94.03C151.87 79.38 169.06 63.17 180.66 41.36Z",
+  large: "M178.97 39.67L217.16 77.86C205.93 102.98 186.41 119.82 165.10 134.86C178.73 153.00 194.36 169.15 216.33 178.97L178.14 217.16C113.97 188.47 103.85 105.72 39.67 77.03L77.86 38.84C102.98 50.07 119.82 69.59 134.86 90.90C153.00 77.27 169.15 61.64 178.97 39.67Z",
+};
+
+/**
+ * The Truecanvas mark: a coral thread woven through black cloth. Under about
+ * 40px it uses the drawing with wider gaps. `line` lets the page's coral line
+ * plug into the thread and colour it.
+ */
+export function Mark({ size = 26, line, className }: { size?: number; line?: string; className?: string }) {
+  const cut = size < 40 ? "small" : "large";
   return (
-    <span className="inline-flex items-center gap-2 font-semibold tracking-tight text-ink">
-      <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-        <path fill="#f2774a" fillRule="evenodd" d="M4 5h56v18H4z M22 14h20v46H22z" />
-      </svg>
-      {wordmark && <span className="text-[17px]">Truecanvas</span>}
+    <svg data-line={line} width={size} height={size} viewBox="0 0 256 256" strokeWidth="3" strokeLinejoin="round" aria-hidden className={`mark shrink-0 ${className ?? ""}`}>
+      <path d={CLOTH[cut]} fill="#1C1917" stroke="#1C1917" />
+      {line && <path d={THREAD[cut]} fill="#1C1917" stroke="#1C1917" />}
+      <path d={THREAD[cut]} fill="#F2774A" stroke="#F2774A" className="mark-thread" />
+    </svg>
+  );
+}
+
+export function Logo({ size = 26 }: { size?: number }) {
+  return (
+    <span className="inline-flex items-center gap-[9px] text-[16px] leading-6 font-semibold tracking-[-0.015em]">
+      <Mark size={size} />
+      Truecanvas
     </span>
   );
 }

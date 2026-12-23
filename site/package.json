@@ -4,13 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "build": "node scripts/build.mjs",
     "lint": "eslint",
-    "canvas": "truecanvas dev"
+    "canvas": "truecanvas dev",
+    "deploy": "pnpm --filter truecanvas build:lib && pnpm build && wrangler deploy"
   },
   "dependencies": {
-    "@paper-design/shaders-react": "^0.0.81",
     "next": "16.3.8",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
@@ -24,6 +23,7 @@
     "eslint-config-next": "16.3.8",
     "tailwindcss": "^4",
     "truecanvas": "workspace:*",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "wrangler": "4.147.0"
   }
 }

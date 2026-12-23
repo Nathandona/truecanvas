@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // truecanvas.dev: plain files from `pnpm build`, and a small Worker for /numbers.json only. Deploy with `pnpm run deploy`.
+  "name": "truecanvas-site",
+  "compatibility_date": "2026-12-22",
+  "main": "worker/index.ts",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/numbers.json"]
+  },
+  "routes": [{ "pattern": "truecanvas.dev", "custom_domain": true }],
+  "workers_dev": false
+}

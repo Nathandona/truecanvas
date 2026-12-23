@@ -1,25 +1,31 @@
+import { Agent } from "@/components/agent";
+import { ClientReview } from "@/components/client-review";
+import { Closing } from "@/components/closing";
+import { Hero } from "@/components/hero";
+import { Numbers } from "@/components/numbers";
+import { PageLine } from "@/components/page-line";
+import { PullRequest } from "@/components/pull-request";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { Hero } from "@/components/hero";
 import { WorksWith } from "@/components/works-with";
-import { Features } from "@/components/features";
-import { HowItWorks } from "@/components/how-it-works";
-import { AgentPrompts } from "@/components/agent-prompts";
-import { Collaborate } from "@/components/collaborate";
-import { GetStarted } from "@/components/get-started";
 
 export default function Home() {
   return (
-    <main className="flex flex-col">
+    <>
       <SiteHeader />
-      <Hero />
-      <WorksWith />
-      <Features />
-      <HowItWorks />
-      <AgentPrompts />
-      <Collaborate />
-      <GetStarted />
-      <SiteFooter />
-    </main>
+      <div id="top" className="relative overflow-x-clip">
+        <main>
+          <Hero />
+          <WorksWith />
+          <Agent />
+          <PullRequest />
+          <ClientReview />
+          <Numbers />
+          <Closing />
+        </main>
+        <SiteFooter />
+        <PageLine />
+      </div>
+    </>
   );
 }

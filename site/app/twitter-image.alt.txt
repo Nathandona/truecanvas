@@ -1,1 +1,1 @@
-Truecanvas: design with your real components. A Figma-like canvas for your React app, edited by your agent over MCP.
+Change it once, and every version follows. One line of code, wired by a coral line to the same button on two versions of a page.

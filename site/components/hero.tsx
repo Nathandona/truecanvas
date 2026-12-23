@@ -1,112 +1,127 @@
-import { CommandPill } from "@/components/command-pill";
-import { WindowFrame } from "@/components/window-frame";
-import type { CSSProperties } from "react";
+import { CodeRow } from "@/components/code-row";
+import { CommandButton } from "@/components/command-button";
+import { HeroWires } from "@/components/hero-wires";
+import { ShopButton } from "@/components/shop-button";
+import { ShopPage, ShopText, TITLE, TITLE_FR, px } from "@/components/shop-page";
+import { FirstPhoto } from "@/components/first-photo";
+import { Title } from "@/components/title";
+import { arrival } from "@/lib/hero-wires";
+import type { ReactNode } from "react";
 
-const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
+function Name({ x, y, children }: { x: number; y: number; children: ReactNode }) {
+  return (
+    <p className="absolute text-[13px] leading-[18px] font-medium whitespace-nowrap text-muted" style={{ left: x, top: y }}>
+      {children}
+    </p>
+  );
+}
 
-/* Words that rise in one after another. Plain CSS, so the entrance starts on
-   the first paint instead of waiting for JavaScript. */
-function Words({ text, from }: { text: string; from: number }) {
-  return text.split(" ").map((word, i) => (
-    <span key={i}>
-      {i > 0 && " "}
-      <span className="tc-word inline-block" style={d((from + i) * 45)}>
-        {word}
-      </span>
-    </span>
-  ));
+const phoneButton = { left: px(18), top: px(342), width: px(170), height: px(40), fontSize: px(14), borderRadius: px(11) };
+
+/** Every version around the page, placed as on a canvas. Decorative: the code row holds the real controls. */
+function Versions() {
+  return (
+    <div aria-hidden className="hidden lg:block">
+      <Name x={20} y={42}>Laptop</Name>
+      <ShopPage width={400} height={300} radius={0} position="50% 50%" sizes="400px" priority className="absolute" style={{ left: -60, top: 66, width: 400 }}>
+        <ShopText x={84} y={16} size={14} weight={500} light>Atelier Oya</ShopText>
+        <ShopText x={84} y={44} size={40} light>{TITLE}</ShopText>
+        <ShopButton from="right" delay={arrival("laptop")} className="absolute" style={{ left: 84, top: 146, width: 138, height: 36, fontSize: 14, borderRadius: 11 }} />
+      </ShopPage>
+
+      <Name x={20} y={416}>Phone, dark</Name>
+      <ShopPage dark photoHeight={236} position="78% 100%" className="absolute" style={{ left: -86, top: 440, width: 206 }}>
+        <ShopText x={18} y={258} size={28}>{TITLE}</ShopText>
+        <ShopButton from="right" delay={arrival("dark")} className="absolute" style={phoneButton} />
+      </ShopPage>
+
+      <Name x={150} y={416}>Phone</Name>
+      <ShopPage photoHeight={236} className="absolute" style={{ left: 150, top: 440, width: 206 }}>
+        <ShopText x={18} y={16} size={14} weight={500} light>Atelier Oya</ShopText>
+        <ShopText x={18} y={258} size={28}>{TITLE}</ShopText>
+        <ShopButton from="right" delay={arrival("phone")} className="absolute" style={phoneButton} />
+      </ShopPage>
+
+      <Name x={1084} y={42}>Phone, French</Name>
+      <ShopPage photoHeight={236} className="absolute" style={{ left: 1084, top: 66, width: 206 }}>
+        <ShopText x={18} y={16} size={14} weight={500} light>Atelier Oya</ShopText>
+        <ShopText x={18} y={258} size={28}><span lang="fr">{TITLE_FR}</span></ShopText>
+        <ShopButton french delay={arrival("french")} className="absolute" style={phoneButton} />
+      </ShopPage>
+
+      <Name x={1320} y={42}>Tablet, dark</Name>
+      <ShopPage width={330} radius={14} dark photoHeight={236} position="100% 100%" className="absolute" style={{ left: 1320, top: 66, width: 330 }}>
+        <ShopText x={20} y={258} size={28}>{TITLE}</ShopText>
+        <ShopButton delay={arrival("tablet")} className="absolute" style={{ ...phoneButton, left: 20 }} />
+      </ShopPage>
+
+      <Name x={1084} y={556}>Claude is trying another photo</Name>
+      <ShopPage width={400} height={300} radius={0} photo="lantern" position="0% 0%" sizes="440px" className="absolute" style={{ left: 1084, top: 580, width: 400 }}>
+        <FirstPhoto />
+        <ShopText x={24} y={18} size={14} weight={500} light>Atelier Oya</ShopText>
+        <ShopText x={24} y={76} size={44} light>{TITLE}</ShopText>
+        <ShopButton delay={arrival("photo")} className="absolute" style={{ left: 24, top: 192, width: 138, height: 36, fontSize: 14, borderRadius: 11 }} />
+      </ShopPage>
+
+      <Name x={396} y={712}>Claude is trying a closer photo</Name>
+      <ShopPage width={312} height={234} radius={0} photo="vase-close" photoWidth={400} photoHeight={300} position="0% 0%" className="absolute" style={{ left: 396, top: 736, width: 312 }}>
+        <ShopText x={20} y={20} size={28} light>{TITLE}</ShopText>
+        <ShopButton delay={arrival("closer")} className="absolute" style={{ left: 20, top: 98, width: 127, height: 32, fontSize: 13, borderRadius: 11 }} />
+      </ShopPage>
+
+      <Name x={732} y={712}>Claude is trying a split layout</Name>
+      <div className="page-shadow absolute overflow-clip bg-white" style={{ left: 732, top: 736, width: 312, height: 234 }}>
+        <ShopPage width={106} height={234} radius={0} photo="lantern-close" position="62% 50%" className="absolute top-0 left-0" style={{ width: 106 }} />
+        <p className="absolute top-5 left-[124px] font-shop text-[28px] leading-[30px] tracking-[-0.02em] whitespace-pre">{TITLE}</p>
+        <ShopButton from="right" delay={arrival("split")} className="absolute" style={{ left: 124, top: 98, width: 127, height: 32, fontSize: 13, borderRadius: 11 }} />
+      </div>
+      <HeroWires />
+      {/* where the line leaves the hero */}
+      <span data-line="out" className="absolute size-px" style={{ left: 1063.5, top: 830 }} />
+    </div>
+  );
+}
+
+/** On a small screen the line runs down the side and reaches the versions one by one. */
+function SmallVersions() {
+  return (
+    <div aria-hidden className="mt-10 mr-5 ml-9 grid grid-cols-2 gap-4 sm:mx-16 sm:max-w-[600px] lg:hidden">
+      <ShopPage photoHeight={236} sizes="50vw" priority>
+        <ShopText x={18} y={16} size={14} weight={500} light>Atelier Oya</ShopText>
+        <ShopText x={18} y={258} size={28}>{TITLE}</ShopText>
+        <ShopButton line="small-phone" waits className="absolute" style={phoneButton} />
+      </ShopPage>
+      <ShopPage dark photoHeight={236} position="78% 100%" sizes="50vw">
+        <ShopText x={18} y={16} size={14} weight={500} light>Atelier Oya</ShopText>
+        <ShopText x={18} y={258} size={28}><span lang="fr">{TITLE_FR}</span></ShopText>
+        <ShopButton line="small-french" waits french className="absolute" style={phoneButton} />
+      </ShopPage>
+      <ShopPage width={400} height={280} radius={16} position="50% 60%" sizes="100vw" className="col-span-2">
+        <ShopText x={24} y={18} size={16} weight={500} light>Atelier Oya</ShopText>
+        <ShopText x={24} y={62} size={44} light>{TITLE}</ShopText>
+        <ShopButton line="small-laptop" waits className="absolute" style={{ left: px(24), top: px(180), width: px(160), height: px(44), fontSize: px(16), borderRadius: px(12) }} />
+      </ShopPage>
+    </div>
+  );
 }
 
 export function Hero() {
   return (
-    <section className="relative isolate overflow-hidden px-6 pt-24 pb-16">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(#d8d0c4_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_35%,black_30%,transparent_80%)]"
-      ></div>
-      <div
-        aria-hidden
-        className="pointer-events-none absolute top-[52%] left-1/2 -z-10 h-[460px] w-[980px] -translate-x-1/2 rounded-full bg-coral/20 blur-[120px]"
-      ></div>
-      <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-        <div className="tc-in" style={d(0)}>
-          <a
-            href="https://github.com/Nathandona/truecanvas"
-            className="group mb-10 inline-flex items-center gap-2 text-[14px] text-muted transition-colors duration-150 hover:text-ink"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-              <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1.1.9 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3" />
-            </svg>
-            Free and open source, MIT licensed
-            <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
-          </a>
+    <section className="hero-dots overflow-x-clip pt-24 lg:pt-0">
+      <div className="hero-stage relative">
+        <div className="page-shadow relative mr-5 ml-9 bg-white py-8 sm:mx-16 lg:absolute lg:top-24 lg:left-[396px] lg:mx-0 lg:h-[600px] lg:w-[648px] lg:py-0 lg:pt-11">
+          <Title as="h1" onLoad lines={["Change it once,", "and every", "version follows"]} className="px-5 text-[clamp(42px,12vw,82px)] leading-[0.98] font-semibold tracking-[-0.045em] text-balance sm:px-10 lg:text-[82px] lg:leading-[80px] lg:text-wrap" />
+          <p className="mt-5 px-5 text-[17px] leading-[27px] text-muted sm:px-11 lg:mt-7 lg:w-[628px] lg:text-[19px] lg:leading-[30px]">
+            Truecanvas puts your running React app on a canvas. Every frame is the real page, so one change to a component reaches them all.
+          </p>
+          <CodeRow />
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4 px-5 sm:px-11 lg:mt-[30px]">
+            <CommandButton />
+            <p className="text-[15px] leading-6 text-muted">Free and open source, under the MIT license.</p>
+          </div>
         </div>
-        <h1 className="text-6xl font-semibold tracking-[-0.035em] text-balance sm:text-7xl">
-          <Words text="Design with your" from={0} />{" "}
-          <span className="relative sm:whitespace-nowrap">
-            <Words text="real components" from={3} />
-              {/* the headline, selected on the canvas the way the editor draws it */}
-              <span aria-hidden className="tc-select pointer-events-none absolute -inset-x-3 top-[0.1em] bottom-[0.06em] hidden border-[1.5px] border-[#0d99ff] sm:block">
-                <span className="absolute -top-[5px] -left-[5px] size-2 border-[1.5px] border-[#0d99ff] bg-white" />
-                <span className="absolute -top-[5px] -right-[5px] size-2 border-[1.5px] border-[#0d99ff] bg-white" />
-                <span className="absolute -bottom-[5px] -left-[5px] size-2 border-[1.5px] border-[#0d99ff] bg-white" />
-                <span className="absolute -right-[5px] -bottom-[5px] size-2 border-[1.5px] border-[#0d99ff] bg-white" />
-                <span className="absolute -top-7 -left-[1.5px] rounded-[3px] bg-[#0d99ff] px-1.5 py-0.5 font-mono text-[12px] leading-none font-medium tracking-normal text-white">h1</span>
-              </span>
-          </span>
-        </h1>
-        <div className="flex flex-col items-center">
-        <p style={d(200)} className="tc-in mt-6 max-w-2xl text-xl leading-relaxed text-muted text-pretty">
-          A Figma-like canvas for your React app. Every layer is your code, your agent edits it
-          through MCP, and every change ships as a pull request.
-        </p>
-        <div style={d(260)} className="tc-in mt-10 flex flex-wrap items-center justify-center gap-3">
-          <CommandPill command="npx truecanvas" />
-          <a
-            href="https://github.com/Nathandona/truecanvas"
-            className="press inline-flex h-11 items-center rounded-full bg-ink px-5 text-[14px] font-medium text-white"
-          >
-            Star on GitHub
-          </a>
-        </div>
-        </div>
-      </div>
-      <div style={d(320)} className="tc-in tc-in-slow relative mx-auto mt-16 max-w-6xl">
-        <div className="mb-2 flex items-center gap-2 text-[12.5px] text-muted">
-          <span>Home</span>
-          <span className="rounded-full bg-coral/15 px-2 py-0.5 text-[11.5px] font-medium text-coral-ink">
-            ● Live · page.tsx
-          </span>
-        </div>
-        <WindowFrame title="Truecanvas · playground">
-          <img
-            src="/editor.png"
-            alt="The Truecanvas editor with a SessionRow component selected and its typed props in the design panel"
-            className="block w-full"
-          />
-        </WindowFrame>
-        <div
-          aria-hidden
-          className="tc-float absolute -right-6 bottom-24 hidden items-start gap-1 md:flex"
-        >
-          <svg width="20" height="20" viewBox="0 0 16 16">
-            <path d="M2 1l11 6-5 1.5L6 14z" fill="#7c3aed" stroke="white" strokeWidth="1.2" />
-          </svg>
-          <span className="mt-4 rounded-full bg-[#7c3aed] px-2.5 py-1 text-[12px] font-medium text-white shadow-lg">
-            Claude · Restyling SessionRow
-          </span>
-        </div>
-        <div
-          aria-hidden
-          className="absolute top-36 -left-8 hidden max-w-60 items-start gap-2 md:flex"
-        >
-          <span className="grid size-8 shrink-0 place-items-center rounded-full rounded-bl-sm bg-ink text-[13px] font-semibold text-white shadow-lg">
-            N
-          </span>
-          <span className="rounded-xl bg-white px-3 py-2 text-[12.5px] leading-snug text-ink-2 shadow-lg ring-1 ring-line">
-            Can we try the dark theme on the settings card?
-          </span>
-        </div>
+        <Versions />
+        <SmallVersions />
       </div>
     </section>
   );

@@ -1,0 +1,37 @@
+# Truecanvas
+
+> Truecanvas is a free, open source (MIT) design canvas for React apps. It renders the running app's real components and pages on an infinite canvas and writes every change back to plain TSX in the repository. Coding agents such as Claude Code, Cursor and Codex can use the same canvas through MCP.
+
+It is a development tool: production builds are not changed by it. It has no built-in AI, so people bring the agent they already use.
+
+## Get started
+
+Run this inside a Next.js or Vite and React project:
+
+    npx truecanvas
+
+The first run adds the dev dependency, the plugin in `next.config` or `vite.config`, a `canvas` script and a first canvas, then starts the app and opens the editor. To start a new app instead, run `npm create truecanvas@latest my-app`. To connect a coding agent, run `npx truecanvas connect`, which adds Truecanvas to the project's `.mcp.json`. If something looks wrong, `npx truecanvas doctor` checks every requirement and prints a fix.
+
+## Requirements
+
+- Node.js 22 or later and React 19
+- Next.js 15.3 or later (App Router), or Vite 5 or later
+- macOS, Linux or Windows
+- Tailwind CSS is optional. The style controls write Tailwind classes.
+
+## What it does
+
+- Every frame on the canvas is the real component or page, so one change to a component reaches every version of it.
+- A canvas is a `.canvas.tsx` file in the repository, and edits are small patches that keep the code's formatting.
+- MCP tools let an agent read the design, edit it, create variants and check its work in a screenshot.
+- Pull requests can be opened from the canvas with before and after images of each changed frame.
+- Clients can open a private link on the studio's own domain and comment on the page, with nothing to install. This needs a self-hosted review site.
+
+## Links
+
+- [Documentation](https://github.com/Nathandona/truecanvas#readme): install, configuration and every feature
+- [MCP tools](https://github.com/Nathandona/truecanvas#mcp-tools): the tools available to agents
+- [Source code](https://github.com/Nathandona/truecanvas)
+- [npm package](https://www.npmjs.com/package/truecanvas)
+- [Releases](https://github.com/Nathandona/truecanvas/releases)
+- [Questions and discussions](https://github.com/Nathandona/truecanvas/discussions)

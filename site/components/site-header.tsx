@@ -1,31 +1,18 @@
 import { Logo } from "@/components/logo";
-import { BrandLogo } from "@/components/brand-logo";
+import { links } from "@/lib/links";
 
+/** Sits over the page like the toolbar of the canvas. */
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-50 border-b border-line/70 bg-paper/80 backdrop-blur">
-      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-        <a href="/">
+    <header className="pointer-events-none fixed inset-x-0 top-3 z-50 px-3 sm:top-5">
+      <nav aria-label="Main" className="toolbar pointer-events-auto mx-auto flex h-14 max-w-[648px] items-center gap-1 rounded-2xl bg-white pr-2 pl-3.5">
+        <a href="#top" aria-label="Truecanvas, back to the top" className="mr-auto flex rounded-md">
           <Logo />
         </a>
-        <div className="hidden items-center gap-8 text-[14px] text-ink-2 md:flex">
-          <a href="#features">Features</a>
-          <a href="#how">How it works</a>
-          <a href="#collaborate">Collaborate</a>
-          <a
-            href="https://github.com/Nathandona/truecanvas"
-            className="inline-flex items-center gap-1.5"
-          >
-            <BrandLogo name="github" size={16} mono />
-            GitHub
-          </a>
-        </div>
-        <a
-          href="#start"
-          className="press rounded-full bg-ink px-4 py-2 text-[14px] font-medium text-white"
-        >
-          Get started
-        </a>
+        <a href={links.docs} className="nav-link max-sm:hidden">Docs</a>
+        <a href={links.releases} className="nav-link max-sm:hidden">Changelog</a>
+        <a href={links.repo} className="nav-link">GitHub</a>
+        <a href={links.start} className="button button-white h-9 rounded-[10px] px-3.5 text-[15px] font-medium">Get started</a>
       </nav>
     </header>
   );
