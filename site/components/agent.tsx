@@ -10,7 +10,7 @@ import { LINE_EVENT, useReached } from "@/lib/use-reached";
 
 const STEPS = [
   { tool: "get_selection", detail: "Button on the phone" },
-  { tool: "set_class_name", detail: "w-full h-14" },
+  { tool: "set_props", detail: "w-full h-14" },
   { tool: "screenshot_frame", detail: "Phone and Phone, dark" },
 ];
 const REQUEST = "“This button gets lost on a phone. Make it full width and easier to tap.”".split(" ");

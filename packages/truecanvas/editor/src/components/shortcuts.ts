@@ -33,7 +33,7 @@ export const SHORTCUTS: [string, string][] = [
   ["Comment", "C"],
   ["Insert text", "T"],
   ["Create component", "⌘⌥K"],
-  ["Pause animations", "⇧P"],
+  ["Run or hold animations", "⇧P"],
   ["Duplicate", "⌘D"],
   ["Wrap in auto layout", "⇧A"],
   ["Move up / down", "↑ ↓"],

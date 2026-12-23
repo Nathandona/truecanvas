@@ -1,7 +1,7 @@
 /* The Pages list: one page per canvas file, and adding pages from the app's routes. */
 import { Dialog } from "./Dialog";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, CopyPlus, FileCode2, FlaskConical, Link2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronRight, CopyPlus, FileCode2, FlaskConical, Link2, MoreHorizontal, Pencil, Plus, Trash2 } from "./icons";
 import { Tip } from "./controls";
 import { useStore } from "../lib/store";
 import { api } from "../lib/api";

@@ -32,7 +32,7 @@ export function viewerHtml(): string {
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
-  font: 13px/1.4 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
 #stage { position: fixed; inset: 0; cursor: grab; touch-action: none;
   background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 22px 22px; }
 #stage.panning { cursor: grabbing; }
@@ -180,10 +180,8 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
 .live-device { position: relative; overflow: hidden; border-radius: 10px; background: #fff; box-shadow: 0 30px 80px -20px rgba(0,0,0,.6); animation: pop-in .2s var(--ease-out); }
 .live-device iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #fff; }
 @media (max-width: 640px) { .live-bar .meta { display: none; } }
-/* the room: who's here, their cursors, a live session */
+/* the room: who's here, their cursors */
 #room { gap: 8px; padding: 0 10px 0 12px; }
-.live-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; font-size: 12px; color: #dc2626; letter-spacing: .01em; }
-.live-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,.18); }
 .faces { display: flex; }
 .face { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 10.5px; font-weight: 650;
   border: 2px solid var(--panel-solid); margin-left: -6px; }
@@ -200,7 +198,7 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
 <header>
   <div class="pill brand" id="brand"><span>Design review</span></div>
   <div class="pill" id="room" hidden aria-live="polite"></div>
-  <div class="pill"><span class="title" id="title"></span><span class="sep"></span><span class="meta" id="meta"></span><button id="list" hidden aria-label="Comments" title="Comments"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="count" id="count">0</span></button></div>
+  <div class="pill"><span class="title" id="title"></span><span class="sep"></span><span class="meta" id="meta"></span><button id="list" hidden aria-label="Comments" title="Comments"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5C17.2467 21.5 21.5 17.2467 21.5 12C21.5 6.75329 17.2467 2.5 12 2.5C6.75329 2.5 2.5 6.75329 2.5 12C2.5 13.3377 2.66372 14.5604 3.1189 15.6954C3.81756 17.4374 3.68195 18.9241 2.5 20.5C3.86146 21.1644 5.86811 21.1419 7 20.0725C8.45323 20.9748 10.1636 21.5 12 21.5Z"/><path d="M12.2 12.0002H12M7.69961 11.9999H7.49961M16.6996 11.9999H16.4996M12.4 12.0002C12.4 12.2212 12.2209 12.4002 12 12.4002C11.7791 12.4002 11.6 12.2212 11.6 12.0002C11.6 11.7793 11.7791 11.6002 12 11.6002C12.2209 11.6002 12.4 11.7793 12.4 12.0002ZM7.89961 11.9999C7.89961 12.2208 7.72052 12.3999 7.49961 12.3999C7.2787 12.3999 7.09961 12.2208 7.09961 11.9999C7.09961 11.7789 7.2787 11.5999 7.49961 11.5999C7.72052 11.5999 7.89961 11.7789 7.89961 11.9999ZM16.8996 11.9999C16.8996 12.2208 16.7205 12.3999 16.4996 12.3999C16.2787 12.3999 16.0996 12.2208 16.0996 11.9999C16.0996 11.7789 16.2787 11.5999 16.4996 11.5999C16.7205 11.5999 16.8996 11.7789 16.8996 11.9999Z"/></svg><span class="count" id="count">0</span></button></div>
 </header>
 <aside id="panel" hidden aria-label="Comments"><div class="panel-head"><span>Comments</span><button id="panel-close" aria-label="Close">✕</button></div><div class="panel-list" id="panel-list"></div></aside>
 <div id="pop" hidden role="dialog" aria-label="Comment"></div>
@@ -213,7 +211,7 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
   <button id="zoom" aria-label="Zoom to fit" title="Zoom to fit (1)">100%</button>
   <button id="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
   <span class="sep" id="comment-sep" hidden></span>
-  <button id="comment" hidden aria-pressed="false" title="Comment (C)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v5M9.5 10.5h5"/></svg><span style="margin-left:6px">Comment</span></button>
+  <button id="comment" hidden aria-pressed="false" title="Comment (C)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5C17.2467 21.5 21.5 17.2467 21.5 12C21.5 6.75329 17.2467 2.5 12 2.5C6.75329 2.5 2.5 6.75329 2.5 12C2.5 13.3377 2.66372 14.5604 3.1189 15.6954C3.81756 17.4374 3.68195 18.9241 2.5 20.5C3.86146 21.1644 5.86811 21.1419 7 20.0725C8.45323 20.9748 10.1636 21.5 12 21.5Z"/><path d="M15.5 12H8.5M12 8.5V15.5"/></svg><span style="margin-left:6px">Comment</span></button>
 </div></footer>
 <a class="made" href="https://truecanvas.dev" target="_blank" rel="noopener">Made with Truecanvas</a>
 <script>
@@ -247,7 +245,7 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
     trigger.setAttribute("aria-haspopup", "listbox");
     trigger.setAttribute("aria-expanded", "false");
     trigger.setAttribute("aria-label", "Version");
-    trigger.innerHTML = '<span class="vlabel"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+    trigger.innerHTML = '<span class="vlabel"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9"/></svg>';
     trigger.querySelector(".vlabel").textContent = label(vs[currentIndex], currentIndex);
     const date = document.createElement("span");
     date.className = "vdate";
@@ -280,7 +278,7 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
         o.className = "vopt";
         o.setAttribute("role", "option");
         o.setAttribute("aria-selected", String(i === currentIndex));
-        o.innerHTML = '<span class="vcheck">' + (i === currentIndex ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : "") + '</span><span class="vname"></span><span class="vhint"></span>';
+        o.innerHTML = '<span class="vcheck">' + (i === currentIndex ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14L8.5 17.5L19 6.5"/></svg>' : "") + '</span><span class="vname"></span><span class="vhint"></span>';
         o.querySelector(".vname").textContent = label(v, i);
         o.querySelector(".vhint").textContent = day(v.createdAt) + ", " + time(v.createdAt);
         o.onpointerenter = () => { active = i; paint(); };
@@ -338,7 +336,7 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
   }
   const showsLive = (f) => !!(manifest.live && f.route);
   /**
-   * A frame outside a live session: the real site for page frames of a version
+   * What a frame shows: the real site for page frames of a version
    * that has one (animations and all), the frozen copy otherwise. The frozen
    * image stays underneath until the iframe has loaded.
    */
@@ -364,7 +362,7 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
     const el = document.createElement("div");
     el.className = "frame";
     el.style.cssText = "left:" + (f.x - minX) + "px;top:" + (f.y - minY) + "px;width:" + f.width + "px;height:" + f.height + "px";
-    el.innerHTML = '<div class="frame-label" data-w="' + f.width + '"><b title="' + esc(f.name) + '">' + esc(f.name) + '</b><span class="fsize">' + f.width + " × " + Math.round(f.height) + "</span>" + (showsLive(f) ? '<button class="live-btn" title="The real site in a screen-sized window: it scrolls like on a real screen, so scroll animations and pinned sections behave as they will for visitors"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Full screen</button>' : "") + '<span class="interact-tag">Interacting<button type="button" class="interact-done">Done</button></span>' + "</div>" +
+    el.innerHTML = '<div class="frame-label" data-w="' + f.width + '"><b title="' + esc(f.name) + '">' + esc(f.name) + '</b><span class="fsize">' + f.width + " × " + Math.round(f.height) + "</span>" + (showsLive(f) ? '<button class="live-btn" title="The real site in a screen-sized window: it scrolls like on a real screen, so scroll animations and pinned sections behave as they will for visitors"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 21C16.8956 21 17.5933 21 18.1611 20.8278C19.4395 20.44 20.44 19.4395 20.8278 18.1611C21 17.5933 21 16.8956 21 15.5M21 8.5C21 7.10444 21 6.40666 20.8278 5.83886C20.44 4.56046 19.4395 3.56004 18.1611 3.17224C17.5933 3 16.8956 3 15.5 3M8.5 21C7.10444 21 6.40666 21 5.83886 20.8278C4.56046 20.44 3.56004 19.4395 3.17224 18.1611C3 17.5933 3 16.8956 3 15.5M3 8.5C3 7.10444 3 6.40666 3.17224 5.83886C3.56004 4.56046 4.56046 3.56004 5.83886 3.17224C6.40666 3 7.10444 3 8.5 3"/></svg>Full screen</button>' : "") + '<span class="interact-tag">Interacting<button type="button" class="interact-done">Done</button></span>' + "</div>" +
       '<div class="frame-box" style="width:' + f.width + "px;height:" + f.height + 'px"><img alt="" src="' + esc(f.image) + '"><iframe title="' + esc(f.name) + '" scrolling="no" loading="lazy"></iframe></div>';
     restFrame(f, el.querySelector("iframe"), el.querySelector("img"));
     const liveBtn = el.querySelector(".live-btn");
@@ -486,8 +484,6 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
     interacting = frameEl;
     if (frameEl) frameEl.classList.add("interacting");
   }
-  // the live session swaps frames: whatever had the mouse goes back to the canvas
-  addEventListener("tc:frames-swapped", () => setInteracting(null));
 
   // double click (or double tap) a frame: read it at full width; elsewhere: everything in view
   let lastTap = 0;
@@ -872,20 +868,17 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
     addEventListener("visibilitychange", () => document.visibilityState === "visible" && refresh());
   }
 
-  // ---------- the link's room: who's here, their cursors, comments as they come, live sessions ----------
+  // ---------- the link's room: who's here, their cursors, comments as they come ----------
   if (manifest.room && "WebSocket" in window) {
     const people = new Map();
     const roomPill = document.getElementById("room");
-    let me = null, live = false, route = null, sock = null, retry = 1000, ping = 0;
-    // a session shows the app as it is now: only on the latest version
-    const canLive = !!manifest.session && (!manifest.versions || !manifest.versions.length || manifest.versions[0].id === manifest.id);
+    let me = null, sock = null, retry = 1000, ping = 0;
     const initials = (n) => n.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
 
     function renderRoom() {
       const others = [...people.values()];
-      roomPill.hidden = !live && !others.length;
+      roomPill.hidden = !others.length;
       roomPill.textContent = "";
-      if (live) roomPill.appendChild(el("span", "live-badge", "Live"));
       const faces = el("span", "faces");
       for (const p of others.slice(0, 5)) {
         const f = el("span", "face", initials(p.name));
@@ -895,7 +888,7 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
       }
       if (others.length > 5) faces.appendChild(el("span", "face", "+" + (others.length - 5))).style.background = "#8b8a85";
       if (others.length) roomPill.appendChild(faces);
-      roomPill.setAttribute("aria-label", (live ? "Live session. " : "") + (others.length ? others.map((p) => p.name).join(", ") + " here" : ""));
+      roomPill.setAttribute("aria-label", others.length ? others.map((p) => p.name).join(", ") + " here" : "");
     }
 
     function cursorOf(p) {
@@ -920,59 +913,15 @@ button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
     const add = (person) => { if (person.id !== me) people.set(person.id, Object.assign(people.get(person.id) || {}, person)); };
     const remove = (id) => { const p = people.get(id); if (p && p.el) p.el.remove(); people.delete(id); };
 
-    // live frames: the studio's app, served from the link's session host, at each frame's size
-    function sessionFrame(f) {
-      const home = new URL(manifest.session.url);
-      const url = new URL((route || "/truecanvas/") + encodeURIComponent(manifest.canvas), home);
-      url.searchParams.set("frame", f.name);
-      if (f.theme) url.searchParams.set("theme", f.theme);
-      const token = home.searchParams.get("tc_access");
-      if (token) url.searchParams.set("tc_access", token);
-      return url.href;
-    }
-    function setLive(on) {
-      on = !!on && canLive;
-      if (on === live) return renderRoom();
-      live = on;
-      for (const frameEl of world.querySelectorAll(".frame")) {
-        const f = frameOf(frameEl.dataset.name);
-        const box = frameEl.querySelector(".frame-box");
-        const old = box.querySelector("iframe");
-        const img = box.querySelector("img");
-        const next = document.createElement("iframe");
-        next.title = f.name;
-        next.setAttribute("scrolling", "no");
-        if (on) {
-          // its own origin: the app's scripts run there, never on the review site
-          next.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
-          next.setAttribute("referrerpolicy", "no-referrer");
-          next.src = sessionFrame(f);
-          frameEl.classList.add("live-frame");
-          next.addEventListener("load", () => { next.classList.add("ready"); if (img) img.style.visibility = "hidden"; });
-        } else {
-          next.loading = "lazy";
-          if (img) img.style.visibility = "";
-        }
-        old.replaceWith(next);
-        // in the page now: restFrame marks the frame as a real-site one or not
-        if (!on) restFrame(f, next, img);
-      }
-      dispatchEvent(new Event("tc:frames-swapped"));
-      renderRoom();
-      toast(on ? "Live: you're seeing the design as the studio works on it" : "The live session ended: back to the published version");
-    }
-
     function onEvent(e) {
       if (e.t === "hello") {
         me = e.you.id;
         for (const id of [...people.keys()]) remove(id);
         for (const p of e.people) add(p);
-        route = e.route;
-        setLive(e.live);
+        renderRoom();
       } else if (e.t === "join") { add(e.person); renderRoom(); }
       else if (e.t === "leave") { remove(e.id); renderRoom(); }
       else if (e.t === "cursor") { const p = people.get(e.id); if (p) moveCursor(p, e.x, e.y); }
-      else if (e.t === "state") { route = e.route || route; setLive(e.live); }
       else if (e.t === "comments" && canComment) refresh();
     }
 

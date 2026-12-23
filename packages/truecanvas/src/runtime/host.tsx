@@ -1,6 +1,5 @@
 import { Component, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { HostContext } from "./index.js";
-import { normalizeShot, shotPoseAt } from "../core/shot-model.js";
 
 export interface DarkModeConfig {
   strategy: "class" | "attribute";
@@ -326,7 +325,8 @@ function settle() {
 /** Settles now and a few times after, for animations that start late (observers, lazy sections). */
 function scheduleSettle(done?: () => void, quick = false) {
   for (const t of settleTimers) clearTimeout(t);
-  settleTimers = (quick ? [0, 250, 700] : [0, 300, 1000, 2500]).map((ms, i, all) =>
+  if (quick) return settleUntilQuiet(done);
+  settleTimers = [0, 300, 1000, 2500].map((ms, i, all) =>
     setTimeout(() => {
       settle();
       if (i === all.length - 1) done?.();
@@ -334,13 +334,67 @@ function scheduleSettle(done?: () => void, quick = false) {
   );
 }
 
+/** Animations that will still change the page: an end, and not reached yet. */
+function pendingAnimations() {
+  return document.getAnimations().some((a) => {
+    const end = a.effect?.getComputedTiming().endTime;
+    return a.playState !== "finished" && typeof end === "number" && Number.isFinite(end);
+  });
+}
+
+/**
+ * Settles, then again whenever the page changed since (late mounts, lazy
+ * sections, animations that start late), and is done as soon as a short
+ * window passes with no change: a static frame is ready in ~100ms, not after
+ * fixed timers. The DOM changes the settle itself makes don't count, and the
+ * cap bounds pages that never stop (timers writing to the DOM).
+ */
+function settleUntilQuiet(done?: () => void, quietMs = 80, maxMs = 1500) {
+  const start = Date.now();
+  let changed = false;
+  const watch = new MutationObserver(() => (changed = true));
+  watch.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
+  const step = () => {
+    settle();
+    watch.takeRecords();
+    changed = false;
+    settleTimers = [
+      setTimeout(() => {
+        if (watch.takeRecords().length) changed = true;
+        if ((changed || pendingAnimations()) && Date.now() - start < maxMs) return step();
+        watch.disconnect();
+        done?.();
+      }, quietMs),
+    ];
+  };
+  step();
+}
+
+/** Resolves once the DOM has had no change for `quietMs` (or after `maxMs`). */
+function domQuiet(quietMs: number, maxMs: number) {
+  return new Promise<void>((resolve) => {
+    let timer: ReturnType<typeof setTimeout>;
+    const finish = () => {
+      watch.disconnect();
+      clearTimeout(cap);
+      resolve();
+    };
+    const watch = new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(finish, quietMs);
+    });
+    watch.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
+    timer = setTimeout(finish, quietMs);
+    const cap = setTimeout(finish, maxMs);
+  });
+}
+
 /** `?still=1` (agent screenshots): freeze on the final state, then flag it for the screenshotter. */
 function stillForScreenshots() {
   if (new URLSearchParams(window.location.search).get("still") !== "1") return;
   const w = window as unknown as { __tcStill?: boolean };
-  setTimeout(() => {
-    setMotionPaused(true, () => (w.__tcStill = true), true);
-  }, 400);
+  // the page mounts and starts its animations first, then everything settles on its end
+  void domQuiet(80, 600).then(() => setMotionPaused(true, () => (w.__tcStill = true), true));
 }
 
 /*
@@ -436,11 +490,6 @@ function applyHidden() {
 }
 
 let playing = false;
-let scrollPlay = 0;
-function stopScrollPlay() {
-  if (scrollPlay) (realCancel ?? cancelAnimationFrame)(scrollPlay);
-  scrollPlay = 0;
-}
 
 function startBridge({ frame, setTheme, replay }: { frame: string | null; setTheme: (t: Theme) => void; replay: () => void }) {
   if (window.parent === window || !editorOrigin) return;
@@ -484,24 +533,6 @@ function startBridge({ frame, setTheme, replay }: { frame: string | null; setThe
       case "tc:replay":
         document.documentElement.scrollTop = 0;
         replay();
-        break;
-      case "tc:scroll":
-        // a shot's video preview scrolls the page (overflow stays hidden: no scrollbar in the picture)
-        stopScrollPlay();
-        document.documentElement.scrollTop = Number(msg.y) || 0;
-        break;
-      case "tc:scrollplay":
-        // playing: the page scrolls itself along the shot's timeline, frame by frame with its own paint
-        stopScrollPlay();
-        if (!msg.stop && msg.shot) {
-          const shot = normalizeShot(msg.shot);
-          const since = Number(msg.startedAt) || Date.now();
-          const tick = () => {
-            document.documentElement.scrollTop = shotPoseAt(shot, (Date.now() - since) / 1000).scroll;
-            scrollPlay = raf(tick);
-          };
-          tick();
-        }
         break;
     }
   };

@@ -4,7 +4,7 @@ export const links = {
   repo,
   docs: `${repo}#readme`,
   start: `${repo}#quick-start`,
-  tools: `${repo}#mcp-tools`,
+  tools: `${repo}/blob/main/docs/agents.md#tools`,
   releases: `${repo}/releases`,
   issues: `${repo}/issues`,
   discussions: `${repo}/discussions`,

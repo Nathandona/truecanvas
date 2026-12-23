@@ -1,4 +1,5 @@
-import { ChevronRight } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/cn";
 
 export type ToolCallProps = {
@@ -17,7 +18,7 @@ export function ToolCall({ verb = "Read", detail = "README.md", state = "done", 
     <div className={cn("group flex h-7 items-center gap-1.5 px-3 text-[13px]", className)}>
       <span className={cn("font-medium", state === "error" ? "text-danger" : "text-text")}>{verb}</span>
       <span className={cn("truncate text-text-muted", state === "running" && "animate-pulse")}>{detail}</span>
-      <ChevronRight className="size-3.5 shrink-0 text-text-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+      <HugeiconsIcon icon={ArrowRight01Icon} className="size-3.5 shrink-0 text-text-subtle opacity-0 transition-opacity group-hover:opacity-100" />
     </div>
   );
 }

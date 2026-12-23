@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /** Shown until /numbers.json answers (see worker/), and kept for whatever it leaves out. */
-const LAST_KNOWN = { downloads: 1497, start: "2026-11-22", end: "2026-12-21", tools: 49 };
+const LAST_KNOWN = { downloads: 1497, start: "2026-11-22", end: "2026-12-21", tools: 26 };
 
 const day = (date: string, year: boolean) =>
   new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: year ? "numeric" : undefined, timeZone: "UTC" });

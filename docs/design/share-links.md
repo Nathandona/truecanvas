@@ -73,7 +73,7 @@ A small Next.js app in this monorepo (`packages/review`), deployed by the studio
   - while Truecanvas runs, it polls each live share for new comments
   - client threads are stored in the existing comments file, with an author kind of `client`
   - studio replies and resolutions are posted back to the link
-  - `list_comments` and `resolve_comment` work on client threads unchanged, so an agent can act on client feedback
+  - `list_comments` and `reply_comment` work on client threads unchanged, so an agent can act on client feedback
 
 ## Pages with API calls
 

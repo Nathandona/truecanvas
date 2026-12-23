@@ -1,27 +1,25 @@
 import { memo, useEffect, useMemo, useRef, useState, createContext, useContext } from "react";
-import { Braces, Brackets, ChevronRight, Columns3, Component, Eye, EyeOff, Frame, LayoutGrid, Lock, LockOpen, Pencil, Rows3, Search, Square, Type, X } from "lucide-react";
+import { Braces, Brackets, Check, ChevronDown, ChevronRight, FileCode2, Keyboard, Columns3, Component, Eye, EyeOff, Frame, LayoutGrid, Lock, LockOpen, Pencil, Rows3, Search, Square, Type, X } from "./icons";
 import { BranchPill } from "./GitPanel";
-import { useStore, layerName, layerKey } from "../lib/store";
-import { acceptsChildren } from "../lib/actions";
+import { useStore, layerName, layerKey, persist, type ThemeMode } from "../lib/store";
+import { acceptsChildren, applyUiTheme, openInEditor } from "../lib/actions";
 import { CanvasMenu } from "./CanvasMenu";
 import { type CanvasNode } from "../lib/api";
 import { layoutLabel } from "../lib/classes";
+import { Dialog } from "./Dialog";
+import { Mark } from "./Mark";
+import { Menu } from "./Menu";
+import { SHORTCUTS } from "./shortcuts";
 import { Pages } from "./Pages";
 import { ComponentsList } from "./Assets";
 
 export function LeftPanel() {
   const leftTab = useStore((s) => s.leftTab);
   const components = useStore((s) => s.components);
-  const project = useStore((s) => s.projectName);
   return (
     <aside className="panel left">
       <div className="panel-head">
-        <svg className="logo" viewBox="0 0 64 64" aria-hidden>
-          <path fill="#f2774a" fillRule="evenodd" d="M4 5h56v18H4z M22 14h20v46H22z" />
-        </svg>
-        <span className="project-name" title={project}>
-          {project}
-        </span>
+        <ProjectMenu />
         <span style={{ marginLeft: "auto" }} />
         <BranchPill />
       </div>
@@ -38,6 +36,85 @@ export function LeftPanel() {
       </div>
       {leftTab === "layers" ? <Layers /> : <ComponentsList />}
     </aside>
+  );
+}
+
+/** The mark and the project's name: settings of this window, not of the design. */
+function ProjectMenu() {
+  const project = useStore((s) => s.projectName);
+  const uiTheme = useStore((s) => s.uiTheme);
+  const deviceChrome = useStore((s) => s.deviceChrome);
+  const file = useStore((s) => s.doc?.file);
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [shortcuts, setShortcuts] = useState(false);
+  const mark = (on: boolean) => <span className="check-slot">{on && <Check size={13} />}</span>;
+  const theme = (value: ThemeMode, label: string) => ({
+    label,
+    icon: mark(uiTheme === value),
+    onSelect: () => {
+      useStore.setState({ uiTheme: value });
+      persist("tc:uiTheme", value);
+      applyUiTheme();
+    },
+  });
+  return (
+    <>
+      <button
+        className={`project-menu${at ? " on" : ""}`}
+        aria-haspopup="menu"
+        aria-label={`${project}, menu`}
+        title={project}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ x: r.left, y: r.bottom + 4 });
+        }}
+      >
+        <Mark />
+        <span className="project-name">{project}</span>
+        <ChevronDown size={12} />
+      </button>
+      {at && (
+        <Menu
+          x={at.x}
+          y={at.y}
+          onClose={() => setAt(null)}
+          items={[
+            theme("system", "Match system appearance"),
+            theme("light", "Light interface"),
+            theme("dark", "Dark interface"),
+            "sep",
+            {
+              label: "Show the phone status bar",
+              icon: mark(deviceChrome),
+              onSelect: () => {
+                useStore.setState({ deviceChrome: !deviceChrome });
+                persist("tc:deviceChrome", !deviceChrome);
+              },
+            },
+            "sep",
+            ...(file ? [{ label: "Open the canvas file", icon: <FileCode2 size={14} />, onSelect: () => openInEditor() }] : []),
+            { label: "Keyboard shortcuts", icon: <Keyboard size={14} />, onSelect: () => setShortcuts(true) },
+          ]}
+        />
+      )}
+      {shortcuts && (
+        <Dialog title="Keyboard shortcuts" width={560} onClose={() => setShortcuts(false)}>
+          <div className="shortcut-dialog">
+            {SHORTCUTS.map(([label, key]) => (
+              <div key={label}>
+                <span>{label}</span>
+                <span className="kbd">{key}</span>
+              </div>
+            ))}
+          </div>
+          <div className="modal-actions">
+            <button className="btn outline" onClick={() => setShortcuts(false)}>
+              Close
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }
 

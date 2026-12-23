@@ -181,54 +181,22 @@ export default function StarterCanvas() {
           style={{
             height: "100%",
             display: "flex",
-            alignItems: "center",
+            flexDirection: "column",
             justifyContent: "center",
-            fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
-            color: "light-dark(#1d1d1b, #ededea)",
-            backgroundColor: "light-dark(#f6f5f2, #121211)",
-            backgroundImage: "radial-gradient(light-dark(rgba(0,0,0,.07), rgba(255,255,255,.06)) 1px, transparent 1px), radial-gradient(circle at 50% 38%, rgba(255,138,92,.16), transparent 55%)",
-            backgroundSize: "22px 22px, 100% 100%",
+            padding: "0 120px",
+            fontFamily: "ui-sans-serif, system-ui, sans-serif",
+            color: "light-dark(#1c1917, #f6f3ee)",
+            backgroundColor: "light-dark(#fafafa, #161616)",
           }}
         >
-          <div
-            style={{
-              width: 520,
-              padding: 40,
-              borderRadius: 24,
-              backgroundColor: "light-dark(#ffffff, #1b1b1a)",
-              border: "1px solid light-dark(#e9e8e4, #2a2a28)",
-              boxShadow: "0 1px 2px rgba(0,0,0,.04), 0 24px 60px -24px rgba(0,0,0,.25)",
-            }}
-          >
-            <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden>
-              <defs>
-                <linearGradient id="tc-starter" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#ff9466" />
-                  <stop offset="1" stopColor="#ea6a3c" />
-                </linearGradient>
-              </defs>
-              <rect width="64" height="64" rx="15" fill="url(#tc-starter)" />
-              <path fill="#f6f5f1" fillRule="evenodd" d="M10.5 10.5h43v13.1h-43z M25.5 16.8h13v36.7h-13z" />
-            </svg>
-            <h1 style={{ margin: "22px 0 6px", fontSize: 26, lineHeight: "32px", fontWeight: 650, letterSpacing: "-0.02em" }}>Your canvas is ready</h1>
-            <p style={{ margin: 0, fontSize: 15, lineHeight: "23px", color: "light-dark(#6b6b66, #a3a39d)" }}>
-              Everything here is real code from your app. Replace this frame with your own components.
-            </p>
-            <div style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 14 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 14 }}>
-                <span style={{ minWidth: 58, textAlign: "center", padding: "3px 8px", borderRadius: 7, fontSize: 12, fontWeight: 600, backgroundColor: "light-dark(#f3f2ee, #262624)", border: "1px solid light-dark(#e3e1dc, #34342f)" }}>Assets</span>
-                <span>Drag a component from your design system onto a frame</span>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 14 }}>
-                <span style={{ minWidth: 58, textAlign: "center", padding: "3px 8px", borderRadius: 7, fontSize: 12, fontWeight: 600, backgroundColor: "light-dark(#f3f2ee, #262624)", border: "1px solid light-dark(#e3e1dc, #34342f)" }}>F</span>
-                <span>Draw a frame, or pick an iPhone or desktop size</span>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 14 }}>
-                <span style={{ minWidth: 58, textAlign: "center", padding: "3px 8px", borderRadius: 7, fontSize: 12, fontWeight: 600, color: "#fff", backgroundColor: "#ee7445", border: "1px solid #e0652f" }}>Agent</span>
-                <span>Ask: “Build a pricing page with our components”</span>
-              </div>
-            </div>
-          </div>
+          <svg width="56" height="56" viewBox="-1 -1 258 258" strokeWidth="3" strokeLinejoin="round" aria-hidden>
+            <path fill="currentColor" stroke="currentColor" d="M86.34 30.36L102.19 14.51A36.50 36.50 0 0 1 153.81 14.51L170.49 31.19C162.66 48.71 150.80 62.20 137.11 73.86C123.58 55.96 108.06 40.07 86.34 30.36ZM225.64 86.34L241.49 102.19A36.50 36.50 0 0 1 241.49 153.81L224.81 170.49C207.29 162.66 193.80 150.80 182.14 137.11C200.04 123.58 215.93 108.06 225.64 86.34ZM31.19 85.51C48.71 93.34 62.20 105.20 73.86 118.89C55.96 132.42 40.07 147.94 30.36 169.66L14.51 153.81A36.50 36.50 0 0 1 14.51 102.19ZM81.31 128.16C92.09 142.32 101.58 157.77 111.85 172.44C97.55 184.38 85.13 198.19 77.03 216.33L38.84 178.14C48.36 156.85 63.83 141.51 81.31 128.16ZM118.89 182.14C132.42 200.04 147.94 215.93 169.66 225.64L153.81 241.49A36.50 36.50 0 0 1 102.19 241.49L85.51 224.81C93.34 207.29 105.20 193.80 118.89 182.14Z" />
+            <path fill="#f2774a" stroke="#f2774a" d="M178.97 39.67L217.16 77.86C205.93 102.98 186.41 119.82 165.10 134.86C178.73 153.00 194.36 169.15 216.33 178.97L178.14 217.16C113.97 188.47 103.85 105.72 39.67 77.03L77.86 38.84C102.98 50.07 119.82 69.59 134.86 90.90C153.00 77.27 169.15 61.64 178.97 39.67Z" />
+          </svg>
+          <h1 style={{ margin: "32px 0 12px", fontSize: 44, lineHeight: "50px", fontWeight: 600, letterSpacing: "-0.03em" }}>Your canvas is ready</h1>
+          <p style={{ margin: 0, maxWidth: 560, fontSize: 18, lineHeight: "28px", color: "light-dark(#5c5855, #aaa6a2)" }}>
+            Everything here is real code from your app. Drag a component in from Assets, press F to draw a frame, or ask your agent to build a page with your components.
+          </p>
         </div>
       </Frame>
     </Canvas>

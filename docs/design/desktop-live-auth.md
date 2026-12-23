@@ -2,6 +2,8 @@
 
 Status: milestones 1 to 3 built (2026-10-07): the desktop app, sign-in and live sessions on the Cloudflare review site. First user: Altair studio, sharing work in progress with its clients.
 
+> Update (2026-12-23): live sessions (section 3) were removed to keep Truecanvas to its core loop. The desktop app, sign-in, presence and real-time comments on share links stay. The last version with live sessions is v0.7.2.
+
 ## Goal
 
 A studio installs Truecanvas like any app. It runs in the background, starts each project's dev server when needed, and with one click opens a **live session**: the studio's client follows the real components on the review site as the studio edits them, both see each other's cursors, and comments arrive instantly. Everyone signs in: studio members with their account, clients with a link sent by email.

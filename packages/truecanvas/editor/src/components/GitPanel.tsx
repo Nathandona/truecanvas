@@ -21,7 +21,7 @@ import {
   RefreshCw,
   UploadCloud,
   X,
-} from "lucide-react";
+} from "./icons";
 import { useStore } from "../lib/store";
 import { api, type GitCommit, type PageReview, type PullRequest } from "../lib/api";
 import { Select, Tip } from "./controls";
@@ -57,7 +57,7 @@ export async function stopCompare() {
 }
 
 /** Canvas files, plus pages and layouts that linked frames edit. */
-function isDesignFile(file: string, canvasDir: string, linked: string[] | undefined) {
+export function isDesignFile(file: string, canvasDir: string, linked: string[] | undefined) {
   return file.startsWith(`${canvasDir}/`) || !!linked?.includes(file);
 }
 
@@ -66,7 +66,7 @@ const frameCount = (pages: PageReview[]) => pages.reduce((n, p) => n + p.frames.
 // ---------- shared actions ----------
 
 /** The commit message: what the user typed, else a draft from what changed. */
-function useCommitMessage() {
+export function useCommitMessage() {
   const review = useStore((s) => s.review);
   const message = useStore((s) => s.commitMessage);
   const touched = useStore((s) => s.commitTouched);
@@ -418,7 +418,7 @@ function BranchInput({ value, onChange, onSubmit, onCancel }: { value: string; o
   );
 }
 
-function CommitBox(props: {
+export function CommitBox(props: {
   message: string;
   setMessage: (v: string) => void;
   scope: "canvas" | "all";
@@ -465,7 +465,7 @@ function CommitBox(props: {
           />
         </div>
         <Tip label="Commit" kbd="Ctrl+Enter">
-          <button className="btn primary" disabled={!!busy || !message.trim() || !toCommit} onClick={() => void doCommit()}>
+          <button className="btn outline" disabled={!!busy || !message.trim() || !toCommit} onClick={() => void doCommit()}>
             {busy === "commit" ? <LoaderCircle size={13} className="spin-working" /> : <Check size={13} />} Commit
           </button>
         </Tip>
@@ -474,7 +474,7 @@ function CommitBox(props: {
   );
 }
 
-function PrCard({ pr, ahead }: { pr: PullRequest; ahead: number }) {
+export function PrCard({ pr, ahead }: { pr: PullRequest; ahead: number }) {
   const st = prState(pr);
   return (
     <a className={`pr-card ${st.tone}`} href={pr.url} target="_blank" rel="noreferrer">
@@ -496,7 +496,7 @@ function PrCard({ pr, ahead }: { pr: PullRequest; ahead: number }) {
 
 // ---------- pull request & publish dialogs ----------
 
-function PrDialog({ defaultTitle, onClose }: { defaultTitle: string; onClose: () => void }) {
+export function PrDialog({ defaultTitle, onClose }: { defaultTitle: string; onClose: () => void }) {
   const git = useStore((s) => s.git)!;
   const [title, setTitle] = useState(defaultTitle);
   const [body, setBody] = useState("");

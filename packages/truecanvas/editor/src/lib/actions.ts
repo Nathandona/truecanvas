@@ -42,6 +42,9 @@ export function playFrame(name: string | null) {
 
 /** Run a frame's entrance animations again (remounts the page in the frame). */
 export function replayFrame(name: string) {
+  const s = useStore.getState();
+  // a still frame has nothing to replay: play it, which starts from the beginning
+  if (s.motionPaused && s.playing !== name) return playFrame(name);
   send(name, { type: "tc:replay" });
 }
 

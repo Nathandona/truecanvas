@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { injectIds, parseCanvas, Workspace, loadConfig, outlineDoc, iconLibraries, loadIcons, searchIcons, shadcnStatus, Git, wrapConfigExport, addVitePlugin, configStatus, initProject, syncRoute, viteStylesheets } from "../dist/core/index.js";
+import { injectIds, parseCanvas, Workspace, loadConfig, outlineDoc, Git, wrapConfigExport, addVitePlugin, configStatus, initProject, syncRoute, viteStylesheets } from "../dist/core/index.js";
 import { truecanvas as vitePlugin } from "../dist/vite/index.js";
 import { execFileSync } from "node:child_process";
 
@@ -322,8 +322,8 @@ test("frames take device presets", async () => {
   await assert.rejects(ws.run({ op: "create_frame", canvas: "demo", device: "nokia-3310" }, user), /Unknown device/);
 });
 
-test("library components: catalog, presets, add_background, apply_preset", async () => {
-  // a tiny fake shader library, shaped like @paper-design/shaders-react
+test("library components: packages listed in the config join the catalog and insert with their import", async () => {
+  // a tiny fake component library
   const lib = path.join(root, "node_modules-fake/fake-shaders");
   fs.mkdirSync(lib, { recursive: true });
   fs.writeFileSync(path.join(lib, "package.json"), JSON.stringify({ name: "fake-shaders", type: "module", main: "index.js", types: "index.d.ts" }));
@@ -333,20 +333,15 @@ test("library components: catalog, presets, add_background, apply_preset", async
  */
 export interface GlowProps { className?: string; colors?: string[]; colorBack?: string; distortion?: number; speed?: number; }
 export declare const Glow: (props: GlowProps) => JSX.Element;
-export declare const glowPresets: { name: string; params: Required<Omit<GlowProps, "className">> }[];
 `);
-  fs.writeFileSync(path.join(lib, "index.js"), `export const Glow = () => null;
-export const glowPresets = [
-  { name: "Default", params: { colors: ["#111", "#eee"], colorBack: "#000", distortion: 0.5, speed: 1 } },
-  { name: "Sunset", params: { colors: ["#f97316", "#ec4899"], colorBack: "#000", distortion: 0.9, speed: 1 } },
-];`);
+  fs.writeFileSync(path.join(lib, "index.js"), "export const Glow = () => null;");
   // resolvable as "fake-shaders" from the project
   const nm = fs.realpathSync(path.join(root, "node_modules"));
   void nm;
   const local = path.join(root, "node_modules-fake");
   fs.writeFileSync(path.join(root, "truecanvas.config.json"), JSON.stringify({ libraries: ["fake-shaders"] }));
   fs.writeFileSync(path.join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { jsx: "react-jsx", strict: true, paths: { "@/*": ["./*"], "fake-shaders": ["./node_modules-fake/fake-shaders/index.d.ts"] } } }));
-  // runtime resolution for presets: link into a real node_modules folder
+  // resolvable at run time too: link into a real node_modules folder
   const realNm = path.join(root, "nm-real");
   fs.mkdirSync(realNm, { recursive: true });
   try {
@@ -365,18 +360,11 @@ export const glowPresets = [
   assert.equal(prop("colors").type, "colors");
   assert.equal(prop("colorBack").type, "color");
   assert.deepEqual([prop("distortion").min, prop("distortion").max], [0, 1]);
-  assert.deepEqual(prop("colors").default, ["#111", "#eee"]);
-  assert.deepEqual(glow.presets.map((p) => p.name), ["Default", "Sunset"]);
 
-  await ws.run({ op: "add_background", canvas: "demo", parent: "Main", component: "Glow", preset: "Sunset" }, user);
-  let src = read();
+  await ws.run({ op: "insert_component", canvas: "demo", parent: "Main", component: "Glow", props: { distortion: 0.9 } }, user);
+  const src = read();
   assert.match(src, /import \{ Glow \} from "fake-shaders";/);
-  assert.match(src, /<div className="relative isolate flex flex-col gap-2 p-4">\n {10}<Glow className="pointer-events-none absolute inset-0 -z-10 h-full w-full" colors=\{\["#f97316", "#ec4899"\]\} distortion=\{0.9\} \/>/);
-
-  const glowId = idOf((n) => n.name === "Glow");
-  await ws.run({ op: "apply_preset", canvas: "demo", id: glowId, preset: "Default" }, user);
-  src = read();
-  assert.match(src, /<Glow className="pointer-events-none absolute inset-0 -z-10 h-full w-full" \/>/);
+  assert.match(src, /<Glow distortion=\{0.9\} \/>/);
   fs.unlinkSync(path.join(root, "truecanvas.config.json"));
 });
 
@@ -559,38 +547,6 @@ test("compare: linked pages are snapshotted with the canvas", async () => {
   assert.match(page, /from "\.\.\/\.\.\/\.\.\/components\/button"/);
 });
 
-test("motion: reveal and text animations wrap layers and add the components once", async () => {
-  reset();
-  const run = (cmd) => ws.run({ canvas: "demo", ...cmd }, user);
-  const cancel = idOf((n) => n.name === "Button" && n.children[0]?.text === "Cancel");
-  let res = await run({ op: "add_animation", id: cancel, kind: "reveal", effect: "blur-in", delay: 0.2 });
-  assert.ok(fs.existsSync(path.join(root, "components/motion/reveal.tsx")));
-  assert.ok(fs.existsSync(path.join(root, "components/motion/text-animate.tsx")));
-  assert.match(read(), /import \{ Reveal \} from "@\/components\/motion\/reveal";/);
-  assert.match(read(), /<Reveal effect="blur-in" delay=\{0\.2\}>\n {12}<Button>Cancel<\/Button>\n {10}<\/Reveal>/);
-  // the selection stays on the layer, and applying again updates the same wrapper
-  const selected = ws.doc("demo");
-  assert.equal(findNodeById(selected, res.ids[0]).name, "Button");
-  await run({ op: "add_animation", id: res.ids[0], kind: "reveal", effect: "scale-in" });
-  assert.match(read(), /<Reveal effect="scale-in" delay=\{0\.2\}>/);
-  assert.equal(read().match(/<Reveal/g).length, 1);
-
-  // text: the element's children are wrapped
-  const p = idOf((n) => n.name === "p");
-  res = await run({ op: "add_animation", id: p, kind: "text", effect: "letters", stagger: 0.03 });
-  assert.match(read(), /<p><TextAnimate effect="letters" stagger=\{0\.03\}>Hello \{"world"\}<\/TextAnimate><\/p>/);
-  // components without text here are refused with a hint
-  await assert.rejects(run({ op: "add_animation", id: idOf((n) => n.name === "Button" && n.props.size), kind: "text" }), /no text of its own/);
-
-  // removing unwraps and drops the import when unused
-  await run({ op: "remove_animation", id: idOf((n) => n.name === "p"), kind: "text" });
-  await run({ op: "remove_animation", id: idOf((n) => n.name === "Button" && n.children[0]?.text === "Cancel"), kind: "reveal" });
-  assert.doesNotMatch(read(), /Reveal|TextAnimate/);
-  assert.match(read(), /<Button>Cancel<\/Button>/);
-  assert.match(read(), /<p>Hello \{"world"\}<\/p>/);
-  fs.rmSync(path.join(root, "components/motion"), { recursive: true });
-});
-
 function findNodeById(doc, id) {
   const stack = [...doc.frames];
   while (stack.length) {
@@ -690,83 +646,6 @@ test("set_props: new props survive changing or removing the last attribute in th
   const again = idOf((n) => n.name === "Button" && n.props.size);
   await ws.run({ op: "set_props", canvas: "demo", id: again, props: { className: null, title: "Save" } }, user);
   assert.match(read(), /<Button size="sm" disabled variant="ghost" title="Save" \/>/);
-});
-
-test("icons: installed libraries render to SVG, insert with an import, alias on name clashes", async () => {
-  const proj = fs.mkdtempSync(path.join(os.tmpdir(), "truecanvas-icons-"));
-  fs.mkdirSync(path.join(proj, "canvas"));
-  fs.mkdirSync(path.join(proj, "node_modules/lucide-react"), { recursive: true });
-  fs.writeFileSync(path.join(proj, "package.json"), JSON.stringify({ dependencies: { "lucide-react": "1.0.0" } }));
-  for (const dep of ["react", "react-dom"]) fs.symlinkSync(fs.realpathSync(path.resolve(`../../examples/playground/node_modules/${dep}`)), path.join(proj, "node_modules", dep), "junction");
-  // shaped like lucide: icons plus `XIcon` and `LucideX` aliases and a generic `Icon`
-  fs.writeFileSync(path.join(proj, "node_modules/lucide-react/package.json"), JSON.stringify({ name: "lucide-react", version: "1.0.0", type: "module", main: "index.js" }));
-  fs.writeFileSync(
-    path.join(proj, "node_modules/lucide-react/index.js"),
-    `import { createElement as h } from "react";
-const make = (d) => (props) => h("svg", { viewBox: "0 0 24 24", className: "lucide", ...props }, h("path", { d }));
-export const Search = make("M11 11m-8 0a8 8 0 1 0 16 0");
-export const House = make("M3 10l9-7 9 7");
-export const SearchIcon = Search;
-export const LucideSearch = Search;
-export const Icon = make("M0 0");
-export const icons = { Search, House };`,
-  );
-  fs.writeFileSync(
-    path.join(proj, "canvas/demo.canvas.tsx"),
-    `"use client";
-import { Canvas, Frame } from "truecanvas";
-
-function Search() {
-  return <input />;
-}
-
-export default function Demo() {
-  return (
-    <Canvas>
-      <Frame name="Main" x={0} y={0} width={400}>
-        <div className="flex gap-2">
-          <Search />
-        </div>
-      </Frame>
-    </Canvas>
-  );
-}
-`,
-  );
-  const lib = iconLibraries(proj).find((l) => l.id === "lucide");
-  assert.equal(lib.version, "1.0.0");
-  const icons = await loadIcons(proj, "lucide");
-  assert.deepEqual(icons.map((i) => i.name), ["House", "Search"], "aliases and non-icons dropped");
-  assert.match(icons[1].svg, /^<svg[^>]*viewBox="0 0 24 24"/);
-  assert.doesNotMatch(icons[1].svg, /class=/, "classes stripped from previews");
-  assert.deepEqual(searchIcons(icons, "sea").icons.map((i) => i.name), ["Search"]);
-
-  const pws = new Workspace(loadConfig(proj));
-  const doc = () => fs.readFileSync(path.join(proj, "canvas/demo.canvas.tsx"), "utf8");
-  // ids shift when an import line is added: read the container's id before each edit
-  const stack = () => parseCanvas("demo", "canvas/demo.canvas.tsx", doc()).frames[0].children[0].id;
-  // the canvas declares its own Search: lucide's comes in as SearchIcon
-  await pws.run({ op: "insert_icon", canvas: "demo", parent: stack(), library: "lucide", name: "search" }, user);
-  assert.match(doc(), /import \{ Search as SearchIcon \} from "lucide-react";/);
-  assert.match(doc(), /<SearchIcon className="size-4" \/>/);
-  assert.match(doc(), /<Search \/>/, "the local Search is untouched");
-  // a second icon joins the same import
-  await pws.run({ op: "insert_icon", canvas: "demo", parent: stack(), library: "lucide-react", name: "House", className: "size-5 text-muted" }, user);
-  assert.match(doc(), /import \{ Search as SearchIcon, House \} from "lucide-react";/);
-  assert.match(doc(), /<House className="size-5 text-muted" \/>/);
-  await assert.rejects(pws.run({ op: "insert_icon", canvas: "demo", parent: stack(), library: "lucide", name: "Serch" }, user), /No icon "Serch".*Did you mean Search/);
-  await assert.rejects(pws.run({ op: "insert_icon", canvas: "demo", parent: stack(), library: "nope", name: "X" }, user), /Unknown icon library/);
-});
-
-test("shadcn: status reads components.json and the ui folder through the import alias", () => {
-  const proj = fs.mkdtempSync(path.join(os.tmpdir(), "truecanvas-shadcn-"));
-  fs.writeFileSync(path.join(proj, "package.json"), "{}");
-  assert.deepEqual(shadcnStatus(proj), { initialized: false, uiDir: null, installed: [] });
-  fs.writeFileSync(path.join(proj, "tsconfig.json"), JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } }));
-  fs.writeFileSync(path.join(proj, "components.json"), JSON.stringify({ aliases: { ui: "@/components/ui" } }));
-  fs.mkdirSync(path.join(proj, "src/components/ui"), { recursive: true });
-  for (const f of ["button.tsx", "card.tsx", "utils.ts"]) fs.writeFileSync(path.join(proj, "src/components/ui", f), "");
-  assert.deepEqual(shadcnStatus(proj), { initialized: true, uiDir: "src/components/ui", installed: ["button", "card"] });
 });
 
 test("git: status keeps unusual paths intact, reports renames and conflicts, rejects option-like refs", async () => {

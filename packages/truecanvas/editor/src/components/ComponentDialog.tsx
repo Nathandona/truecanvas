@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Component, LoaderCircle } from "lucide-react";
+import { Component, LoaderCircle } from "./icons";
 import { layerName, useStore } from "../lib/store";
 import { insertionPoint } from "../lib/actions";
 import { editComponent } from "../lib/elements";

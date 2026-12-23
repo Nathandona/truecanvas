@@ -80,14 +80,40 @@ let origin = "";
 let quitting = false;
 let hintedTray = false;
 
-function showWindow() {
-  if (!win) return;
+/** resolves once the window's page has loaded */
+let loaded: Promise<void> = Promise.resolve();
+/** hidden this long, the window is closed for real: its pages are most of the app's memory */
+const UNLOAD_AFTER = Number(process.env.TRUECANVAS_UNLOAD_WINDOW_MS ?? 5 * 60_000);
+let unloadTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showWindow(): Promise<void> {
+  clearTimeout(unloadTimer);
+  // too early: main() opens the window once the hub is up
+  if (!origin) return loaded;
+  if (!win) {
+    createWindow(true);
+    return loaded;
+  }
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
+  return loaded;
 }
 
-function createWindow() {
+/** Unloads a window left hidden, unless something in it isn't saved yet. The projects keep running. */
+function unloadWhenIdle() {
+  clearTimeout(unloadTimer);
+  unloadTimer = setTimeout(async () => {
+    if (!win || win.isVisible() || quitting) return;
+    const busy = await win.webContents.executeJavaScript("window.truecanvasBusy?.() ?? false").catch(() => false);
+    if (!win || win.isVisible() || quitting) return;
+    if (busy) return unloadWhenIdle();
+    win.destroy();
+    log("window-unloaded");
+  }, UNLOAD_AFTER);
+}
+
+function createWindow(show: boolean) {
   win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -107,7 +133,7 @@ function createWindow() {
   });
   win.removeMenu();
   win.once("ready-to-show", () => {
-    if (!TEST && !startHidden) win?.show();
+    if (!TEST && show) win?.show();
   });
   win.webContents.on("did-finish-load", () => {
     log("window-loaded", { url: win?.webContents.getURL(), title: win?.getTitle() });
@@ -131,12 +157,14 @@ function createWindow() {
     // keep running: the tray brings the window back
     e.preventDefault();
     win?.hide();
+    unloadWhenIdle();
     if (!hintedTray && tray && Notification.isSupported()) {
       hintedTray = true;
       new Notification({ title: "Truecanvas is still running", body: "Your projects keep running in the background. Open the window or quit from the tray icon.", silent: true }).show();
     }
   });
-  void win.loadURL(origin);
+  win.on("closed", () => (win = null));
+  loaded = win.loadURL(origin).catch(() => {});
 }
 
 async function recentProjects(): Promise<{ path: string; name: string; running: boolean }[]> {
@@ -153,45 +181,23 @@ async function recentProjects(): Promise<{ path: string; name: string; running: 
 }
 
 async function openProject(dir: string) {
-  showWindow();
+  // loaded first: a window that is still opening would miss the request
+  await showWindow();
   await fetch(`${origin}/api/hub/open`, { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ path: dir, focus: "1" }) }).catch(() => {});
-}
-
-/** The tray's live session entry: Start or Stop, for the active project's open canvas. */
-async function liveSessionItem(): Promise<MenuItemConstructorOptions> {
-  if (!hub) return { label: "Start live session", enabled: false };
-  const state = await hub.state().catch(() => null);
-  const active = state?.active ?? null;
-  const ready = !!active && state?.projects.find((p) => p.path === active)?.running?.status === "ready";
-  const live = active ? (state?.liveSession.sessions[active] ?? []) : [];
-  const toggle = () =>
-    void hub!.liveSession
-      .toggle()
-      .then((sessions) => {
-        const s = sessions[0];
-        if (s && Notification.isSupported()) new Notification({ title: `Live session on ${s.canvas}`, body: `People with access to ${s.url} now follow it live.`, silent: true }).show();
-      })
-      .catch((err: Error) => Notification.isSupported() && new Notification({ title: "Live session", body: err.message }).show())
-      .finally(() => void buildTrayMenu());
-  if (live.length) return { label: `Stop live session (${live.map((s) => s.canvas).join(", ")})`, click: toggle };
-  return { label: "Start live session", enabled: ready, toolTip: ready ? "Clients follow the open canvas live on its share link" : "Open a project first", click: toggle };
 }
 
 async function buildTrayMenu() {
   if (!tray) return;
   const projects = await recentProjects();
-  const session = await liveSessionItem();
   const items: MenuItemConstructorOptions[] = [
     { label: `Truecanvas ${app.getVersion()}`, enabled: false },
     updateItem(),
     { type: "separator" },
-    { label: "Open Truecanvas", click: showWindow },
+    { label: "Open Truecanvas", click: () => void showWindow() },
     { type: "separator" },
     ...(projects.length
       ? [{ label: "Recent projects", enabled: false } as MenuItemConstructorOptions, ...projects.map((p) => ({ label: `${p.running ? "● " : ""}${p.name}`, click: () => void openProject(p.path) }))]
       : [{ label: "No projects yet", enabled: false } as MenuItemConstructorOptions]),
-    { type: "separator" },
-    session,
     { type: "separator" },
     { label: "Start at login", type: "checkbox", checked: startsAtLogin(), click: (item) => setStartAtLogin(item.checked) },
     { type: "separator" },
@@ -200,25 +206,29 @@ async function buildTrayMenu() {
   tray.setContextMenu(Menu.buildFromTemplate(items));
 }
 
+let trayTimer: ReturnType<typeof setTimeout> | undefined;
+/** Projects opened, closed or ready: the tray's list follows (bursts count once). */
+function refreshTray() {
+  clearTimeout(trayTimer);
+  trayTimer = setTimeout(() => void buildTrayMenu(), 500);
+}
+
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(assets(), process.platform === "darwin" ? "tray-template.png" : "tray.png"));
   if (process.platform === "darwin") icon.setTemplateImage(true);
   tray = new Tray(icon);
   tray.setToolTip("Truecanvas");
-  tray.on("click", showWindow);
+  tray.on("click", () => void showWindow());
   void buildTrayMenu();
-  // recent projects and running state change from the window: refresh now and then
-  setInterval(() => void buildTrayMenu(), 15_000).unref();
+  // an attached hub can't tell us about its projects: ask now and then
+  if (!hub) setInterval(() => void buildTrayMenu(), 60_000).unref();
 }
 
 function notify(n: HubNotice) {
   log("notice", { ...n });
   if (TEST || !Notification.isSupported()) return;
   const note = new Notification({ title: `${n.name} commented on ${n.canvas}`, body: n.text, icon: path.join(assets(), "256x256.png") });
-  note.on("click", () => {
-    showWindow();
-    hub?.focus(n.path, n.canvas);
-  });
+  note.on("click", () => void showWindow().then(() => hub?.focus(n.path, n.canvas)));
   note.show();
 }
 
@@ -362,6 +372,7 @@ async function main() {
       cli: path.join(dir, "dist", "cli.js"),
       notice: runtime.problem,
       onNotice: notify,
+      onChange: refreshTray,
       onQuit: () => void quit(),
       signals: false,
     });
@@ -374,17 +385,9 @@ async function main() {
     checkForUpdates(true);
     return update.state;
   });
-  ipcMain.handle("truecanvas:live-session", async () => {
-    if (!hub) throw new Error("This window shows a Truecanvas started from the command line: live sessions start there.");
-    const sessions = await hub.liveSession.toggle();
-    void buildTrayMenu();
-    return sessions;
-  });
-
-  createWindow();
   if (!TEST) createTray();
-  // asked to start hidden, but there is no tray to come back from
-  if (startHidden && !tray && !TEST) showWindow();
+  // started hidden (at login): no window until someone asks, unless there is no tray to come back from
+  if (TEST || !startHidden || !tray) createWindow(true);
   checkForUpdates();
   // and every few hours while the app stays open
   setInterval(() => checkForUpdates(), 4 * 60 * 60 * 1000).unref();

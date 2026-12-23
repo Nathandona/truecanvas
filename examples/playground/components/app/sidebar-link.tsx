@@ -1,4 +1,5 @@
-import { Blocks, ChartColumn, House, Settings, SquarePen, Workflow } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ChartColumnIcon, Home01Icon, PencilEdit02Icon, PuzzleIcon, Settings02Icon, WorkflowSquare01Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/cn";
 
 export type SidebarLinkProps = {
@@ -15,12 +16,12 @@ export type SidebarLinkProps = {
 };
 
 const icons = {
-  home: House,
-  reports: ChartColumn,
-  automations: Workflow,
-  integrations: Blocks,
-  settings: Settings,
-  new: SquarePen,
+  home: Home01Icon,
+  reports: ChartColumnIcon,
+  automations: WorkflowSquare01Icon,
+  integrations: PuzzleIcon,
+  settings: Settings02Icon,
+  new: PencilEdit02Icon,
 } as const;
 
 export function SidebarLink({ label = "Home", icon = "home", active = false, count, className }: SidebarLinkProps) {
@@ -34,7 +35,7 @@ export function SidebarLink({ label = "Home", icon = "home", active = false, cou
         className,
       )}
     >
-      <Icon className={cn("size-3.5 shrink-0", active ? "text-text" : "text-text-subtle group-hover:text-text-muted")} strokeWidth={1.75} />
+      <HugeiconsIcon icon={Icon} className={cn("size-3.5 shrink-0", active ? "text-text" : "text-text-subtle group-hover:text-text-muted")} strokeWidth={1.75} />
       <span className="truncate">{label}</span>
       {count && <span className="ml-auto text-[11px] tabular-nums text-text-subtle">{count}</span>}
     </a>

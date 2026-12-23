@@ -1,11 +1,10 @@
 /* What's drawn over the frames: labels, hover and selection boxes, handles, inline text editing. */
 import { useEffect, useRef, useState } from "react";
-import { Component, Play, RotateCcw, Square as StopIcon, Eye, FlaskConical, Moon, Sun } from "lucide-react";
+import { Component, Play, RotateCcw, Stop, Eye, FlaskConical, Moon, Sun } from "./icons";
 import { useStore, layerName, type Rect } from "../lib/store";
 import { frameHeight, playFrame, replayFrame } from "../lib/actions";
 import { findDevice, type CanvasFrame } from "../lib/api";
 import { AgentCursors } from "./AgentCursors";
-import { RoomCursors } from "./LiveSession";
 import { changeBadge, comparePlacement } from "./Compare";
 import { CommentLayer } from "./Comments";
 
@@ -42,7 +41,7 @@ export function Overlay({
   const rects = useStore((s) => s.rects);
   const index = useStore((s) => s.index);
   const tool = useStore((s) => s.tool);
-  const review = useStore((s) => s.review);
+  const reached = useStore((s) => s.reached);
   const flashes = useStore((s) => s.flashes);
   const editingText = useStore((s) => s.editingText);
   const compare = useStore((s) => s.compare);
@@ -61,7 +60,6 @@ export function Overlay({
 
   if (!doc) return null;
   const showBoxes = tool !== "interact";
-  const dirty = new Set(review.find((p) => p.canvas === doc.name)?.frames.filter((fr) => fr.status !== "removed").map((fr) => fr.name) ?? []);
   const hoverEntry = hover ? index.get(hover) : null;
 
   return (
@@ -81,7 +79,6 @@ export function Overlay({
             {f.theme && <span className="theme-tag">{f.theme === "dark" ? <Moon size={11} /> : <Sun size={11} />}</span>}
             {/* the device name only when the frame is wide enough for both: the frame's own name comes first */}
             {f.device && b.width >= 70 + f.frameName.length * 7 && <span className="theme-tag">{findDevice(f.device)?.name}</span>}
-            {dirty.has(f.frameName) && <span className="change-dot" title="Changed since the last commit" />}
             <LinkTag frame={f} compact={b.width < 220} />
             <PlayControls frame={f} compact={b.width < 260} />
             {(() => {
@@ -103,6 +100,8 @@ export function Overlay({
               </div>
             );
           })}
+
+      {doc.frames.map((f) => reached.includes(f.frameName) && <div key={`reached-${f.id}`} className="box reached" style={frameScreen(f)} />)}
 
       {showBoxes && hoverEntry && !selection.includes(hoverEntry.node.id) && (() => {
         if (hoverEntry.node.id === hoverEntry.frame.id) {
@@ -193,7 +192,6 @@ export function Overlay({
 
       <CommentLayer camera={camera} framePos={framePos} />
       <AgentCursors camera={camera} framePos={framePos} />
-      <RoomCursors camera={camera} />
     </div>
   );
 
@@ -266,7 +264,7 @@ function PlayControls({ frame: f, compact }: { frame: CanvasFrame; compact: bool
         <RotateCcw size={10} />
       </button>
       <button className="label-btn" title="Stop (Esc)" aria-label="Stop playing" onClick={() => playFrame(null)}>
-        <StopIcon size={9} fill="currentColor" />
+        <Stop size={10} />
       </button>
     </span>
   );

@@ -1,4 +1,5 @@
-import { CircleCheck, CircleDashed, Globe, GitPullRequest, Hash, LoaderCircle, SquareKanban, TriangleAlert } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Alert02Icon, CheckmarkCircle02Icon, DashedLineCircleIcon, GitPullRequestIcon, Globe02Icon, HashtagIcon, KanbanIcon, Loading03Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/cn";
 
 export type SessionRowProps = {
@@ -19,18 +20,18 @@ export type SessionRowProps = {
 };
 
 const statusIcon = {
-  working: { Icon: LoaderCircle, className: "text-text-muted animate-spin [animation-duration:1.6s]" },
+  working: { Icon: Loading03Icon, className: "text-text-muted animate-spin [animation-duration:1.6s]" },
   idle: { Icon: null, className: "" },
-  review: { Icon: CircleDashed, className: "text-warning" },
-  failed: { Icon: TriangleAlert, className: "text-danger" },
-  done: { Icon: CircleCheck, className: "text-success" },
+  review: { Icon: DashedLineCircleIcon, className: "text-warning" },
+  failed: { Icon: Alert02Icon, className: "text-danger" },
+  done: { Icon: CheckmarkCircle02Icon, className: "text-success" },
 } as const;
 
 const sourceIcon = {
-  web: Globe,
-  slack: Hash,
-  github: GitPullRequest,
-  linear: SquareKanban,
+  web: Globe02Icon,
+  slack: HashtagIcon,
+  github: GitPullRequestIcon,
+  linear: KanbanIcon,
 } as const;
 
 export function SessionRow({
@@ -55,13 +56,13 @@ export function SessionRow({
     >
       <span className="flex size-3.5 shrink-0 items-center justify-center">
         {Icon ? (
-          <Icon className={cn("size-3.5", iconClass)} strokeWidth={1.75} />
+          <HugeiconsIcon icon={Icon} className={cn("size-3.5", iconClass)} strokeWidth={1.75} />
         ) : (
           <span className="size-1 rounded-full bg-text-subtle" />
         )}
       </span>
       <span className={cn("min-w-0 flex-1 truncate", (unread || active) && "text-text", unread && "font-medium")}>{title}</span>
-      {source !== "web" && <Source className="size-3 shrink-0 text-text-subtle" strokeWidth={1.75} />}
+      {source !== "web" && <HugeiconsIcon icon={Source} className="size-3 shrink-0 text-text-subtle" strokeWidth={1.75} />}
       {unread && <span className="size-1.5 shrink-0 rounded-full bg-accent" />}
       <span className="w-6 shrink-0 text-right text-[11px] tabular-nums text-text-subtle">{elapsed}</span>
     </a>

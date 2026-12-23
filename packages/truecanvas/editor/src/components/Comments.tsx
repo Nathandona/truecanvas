@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, Check, CheckCircle2, CornerDownLeft, MessageCircle, Trash2, Undo2 } from "lucide-react";
+import { Bot, Check, CheckCircle2, CornerDownLeft, MessageCircle, Trash2, Undo2 } from "./icons";
 import { agentColor, useStore, type Camera, agentLabel } from "../lib/store";
 import { api, type CommentAuthor, type CommentThread, type CanvasFrame } from "../lib/api";
 import { fitBounds, frameHeight } from "../lib/actions";

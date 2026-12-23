@@ -131,7 +131,7 @@ function page(title: string, body: string, status = 200, b = brand()) {
 :root { --bg:#f3f2ef; --card:#fff; --text:#1c1b19; --muted:#77756f; --line:rgba(0,0,0,.1); color-scheme: light; }
 @media (prefers-color-scheme: dark) { :root { --bg:#151514; --card:#1e1e1c; --text:#ecebe8; --muted:#9a9892; --line:rgba(255,255,255,.12); color-scheme: dark; } }
 * { box-sizing: border-box; }
-body { margin:0; min-height:100dvh; display:grid; place-items:center; padding:16px; background:var(--bg); color:var(--text); font:15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin:0; min-height:100dvh; display:grid; place-items:center; padding:16px; background:var(--bg); color:var(--text); font:15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
 main { width:100%; max-width:380px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:28px; }
 .brand { display:flex; align-items:center; gap:10px; font-weight:600; margin-bottom:20px; }
 .brand img { height:24px; }

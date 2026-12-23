@@ -1,7 +1,7 @@
 /* The Agent tab: connecting an agent, prompts to try, and the activity feed. */
 import { ago, useClock } from "../lib/time";
 import { useState } from "react";
-import { Bot, Code2, Redo2, Sparkles, Undo2 } from "lucide-react";
+import { Bot, Code2, Redo2, Sparkles, Undo2 } from "./icons";
 import { useStore, layerName, agentLabel } from "../lib/store";
 import { type CanvasNode, type FeedEntry } from "../lib/api";
 import { revealOnCanvas } from "../lib/actions";
@@ -10,11 +10,8 @@ import { CopyButton, Section, Segmented, Tip } from "./controls";
 
 const PROMPTS = [
   "Look at my selection in Truecanvas and make it denser.",
-  "Create a dark-theme copy of the Chat frame and check it with a screenshot.",
-  "Show every status of SessionRow in a new variants frame.",
-  "Build an empty state for the sessions sidebar using our components.",
-  "Add a soft mesh gradient shader behind the Settings frame.",
-  "Make an iPhone 16 version of the Chat screen.",
+  "Make an iPhone 16 version of this page and check it with a screenshot.",
+  "Go through the open comments on this canvas and answer each one.",
 ];
 
 export function AgentTab() {

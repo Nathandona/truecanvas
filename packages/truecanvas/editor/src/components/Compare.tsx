@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import { GitCompare, X } from "lucide-react";
+import { GitCompare, X } from "./icons";
 import { useStore, effectiveTheme } from "../lib/store";
 import { registerFrame } from "../lib/bridge";
 import type { CanvasFrame } from "../lib/api";

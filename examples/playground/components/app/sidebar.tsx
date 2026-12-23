@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { PanelLeft } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/cn";
 
 export type SidebarProps = {
@@ -30,7 +31,7 @@ export function Sidebar({ workspace = "Acme", width = "md", children, className 
           <span className="truncate text-[13px] font-medium">{workspace}</span>
         </div>
         <button type="button" aria-label="Toggle sidebar" className="flex size-6 items-center justify-center rounded-md text-text-muted hover:bg-muted hover:text-text">
-          <PanelLeft className="size-3.5" />
+          <HugeiconsIcon icon={SidebarLeftIcon} className="size-3.5" />
         </button>
       </div>
       <nav className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-3">{children}</nav>

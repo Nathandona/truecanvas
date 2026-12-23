@@ -20,7 +20,6 @@ import { ACCESS_MODES, connectReviewSite, deleteShare, parseEmails, reviewSite, 
 import { toolEnv } from "../core/pm.js";
 import { addDevArgs, connectAgents, detectPm, execInherit, hasAgentConfig, installedIn, packageDir, packageSpec, packageVersion, readPackage, runScript } from "./setup.js";
 import { appRun } from "../server/app-run.js";
-import { linkScroll, newShot, normalizeShot, type Shot } from "../core/shot-model.js";
 
 const HELP = `truecanvas: design with your real React components
 
@@ -43,15 +42,7 @@ Usage
                        --invite <emails>: invite people by email (they sign in with a link; new links are invited-only)
                        --access invited|password|public: who can open the link
                        --link-only: with --invite or --access, change the link without a new version
-                       --session: a live session (until Ctrl+C): the link shows the canvas live from your app,
-                         with everyone's cursors and comments in real time
   truecanvas share setup     Connect your studio's review site (URL + REVIEW_TOKEN)
-  truecanvas shot [canvas]   A frame on a shader or gradient, framed for X and LinkedIn, as a PNG (needs truecanvas running).
-                       Uses the frame's saved shot (made in the editor's Shot dialog), else a new one:
-                       --frame <name>, --id <shot>, --format 4:5|1:1|16:9|9:16|3:2, --out <file.png>,
-                       --all: export every saved shot of the canvas again (after design changes)
-                       --video: an MP4 instead (--motion reveal|scroll|drift, --duration <seconds>); video shots
-                         made in the editor export as video on their own. Videos need ffmpeg.
   truecanvas mcp       stdio MCP server for agents without HTTP support
 
 Options
@@ -77,52 +68,6 @@ const c = {
 };
 
 const accessLabel = (access: Access | null) => (access === "invited" ? "invited people only" : access === "password" ? "password protected" : access === "public" ? "anyone with the link" : "");
-
-/**
- * `share <canvas> --session`: the running Truecanvas holds the session (it has
- * the dev server); this keeps it open and reports who's here until Ctrl+C.
- */
-async function liveSession(base: string, canvas: string) {
-  type State = { canvas: string; status: string; url: string; error: string | null; people: { id: string; name: string; kind: string }[]; you: string | null };
-  const call = async (route: string, body?: unknown) => {
-    const res = await fetch(`${base}${route}`, body === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify(body) });
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) throw new Error(data.error ?? `${res.status} ${res.statusText}`);
-    return data;
-  };
-  let session: State;
-  try {
-    session = ((await call("/api/session/start", { canvas })) as { session: State }).session;
-  } catch (err) {
-    console.error(`  ${c.red("✗")} ${(err as Error).message}`);
-    process.exit(1);
-  }
-  console.log(`  ${c.green("●")} Live session on ${c.bold(canvas)}: ${c.bold(session.url)}`);
-  console.log(`  ${c.dim("People with access to the link see the canvas live from your app. Ctrl+C ends the session.")}`);
-  let last = "";
-  const tick = async () => {
-    const all = ((await call("/api/session").catch(() => ({ sessions: [] }))) as { sessions: State[] }).sessions;
-    const s = all.find((x) => x.canvas === canvas);
-    if (!s || s.status === "stopped") {
-      console.log(`  ${c.yellow("!")} The session ended${s?.error ? `: ${s.error}` : "."}`);
-      process.exit(s?.error ? 1 : 0);
-    }
-    const here = s.people.filter((p) => p.id !== s.you).map((p) => p.name);
-    const line = `${s.status}${here.length ? ` · here: ${here.join(", ")}` : ""}`;
-    if (line !== last) console.log(`  ${s.status === "live" ? c.green("●") : c.yellow("○")} ${line}`);
-    last = line;
-  };
-  const timer = setInterval(() => void tick(), 2000);
-  const end = async () => {
-    clearInterval(timer);
-    await call("/api/session/stop", { canvas }).catch(() => {});
-    console.log(`  ${c.dim("Session ended: the link shows the latest published version again.")}`);
-    process.exit(0);
-  };
-  process.once("SIGINT", () => void end());
-  process.once("SIGTERM", () => void end());
-  await new Promise(() => {});
-}
 
 function printInvited(invited: Invited[]) {
   for (const i of invited) {
@@ -159,15 +104,6 @@ async function main() {
       invite: { type: "string", multiple: true },
       access: { type: "string" },
       "link-only": { type: "boolean" },
-      session: { type: "boolean" },
-      frame: { type: "string" },
-      id: { type: "string" },
-      format: { type: "string" },
-      out: { type: "string" },
-      all: { type: "boolean" },
-      video: { type: "boolean" },
-      motion: { type: "string" },
-      duration: { type: "string" },
     },
   });
   const cli = fileURLToPath(import.meta.url);
@@ -284,8 +220,6 @@ async function main() {
     console.log(`\n  Next: ${c.accent("npm run canvas")} ${c.dim("(starts your app and the editor)")}\n`);
     return;
   }
-  if (command === "shot") return shotCommand(config.port, positionals[1], { ...values, duration: values.duration ? Number(values.duration) : undefined });
-
   if (command === "share") {
     // setup: connect the studio's review site (URL + token from its environment variables)
     if (positionals[1] === "setup") {
@@ -363,8 +297,6 @@ async function main() {
       console.error(`Which canvas? ${state.canvases.join(", ") || "(none)"}\n  truecanvas share <canvas>`);
       process.exit(1);
     }
-    // a live session: people with access to the link follow the canvas live, until Ctrl+C
-    if (values.session) return liveSession(base, canvas);
     const publish = !values.local && !!reviewSite();
     console.log(`  ${c.dim(`Rendering ${canvas} through your app${publish ? " and publishing it" : ""}…`)}`);
     const password = values.password;
@@ -699,67 +631,3 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
-
-/** `truecanvas shot`: exports shots through the running Truecanvas (it owns the browser and the compositor). */
-async function shotCommand(
-  port: number,
-  canvasArg: string | undefined,
-  values: { frame?: string; id?: string; format?: string; out?: string; all?: boolean; video?: boolean; motion?: string; duration?: number },
-) {
-  const base = `http://localhost:${port}`;
-  const post = (route: string, body: unknown) => fetch(`${base}${route}`, { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify(body) });
-  const state = await fetch(`${base}/api/state`).then((r) => (r.ok ? (r.json() as Promise<{ canvases: string[] }>) : null)).catch(() => null);
-  if (!state) {
-    console.error(`  ${c.red("✗")} Truecanvas isn't running here. Start it first: ${c.accent("npx truecanvas dev")}`);
-    process.exit(1);
-  }
-  const canvas = canvasArg ?? (state.canvases.length === 1 ? state.canvases[0] : null);
-  if (!canvas) {
-    console.error(`  ${c.red("✗")} Name the page: truecanvas shot <page> (${state.canvases.join(", ")})`);
-    process.exit(1);
-  }
-  const { shots } = (await (await fetch(`${base}/api/shots?canvas=${encodeURIComponent(canvas)}`)).json()) as { shots: Shot[] };
-  let todo: Shot[];
-  if (values.all) todo = shots;
-  else {
-    const found = values.id ? shots.find((s) => s.id === values.id) : shots.find((s) => !values.frame || s.frame === values.frame);
-    if (!found && !values.frame) {
-      console.error(`  ${c.red("✗")} ${canvas} has no shots yet. Make one in the editor (select a frame, Make a shot), or pass ${c.accent("--frame <name>")}.`);
-      process.exit(1);
-    }
-    let shot = found ?? newShot(values.frame!);
-    const asVideo = values.video || values.motion || values.duration;
-    if (values.format || asVideo) {
-      shot = normalizeShot({
-        ...shot,
-        ...(values.format ? { format: values.format } : {}),
-        ...(asVideo ? { kind: "video", motion: { ...shot.motion, ...(values.motion ? { template: values.motion } : {}), ...(values.duration ? { duration: values.duration } : {}) } } : {}),
-      });
-      // a scroll: a given length sets how far it goes, otherwise the length follows the distance
-      if (shot.motion.template === "scroll") shot = { ...shot, motion: linkScroll(shot.motion, values.duration ? "duration" : "distance") };
-    }
-    // a new or changed shot is saved, so it can be exported again later
-    if (!found || values.format || asVideo) shot = ((await (await post("/api/shots", { canvas, shot })).json()) as { shot: Shot }).shot;
-    todo = [shot];
-  }
-  if (!todo.length) {
-    console.log(`  ${canvas} has no saved shots.`);
-    return;
-  }
-  for (const shot of todo) {
-    const video = shot.kind === "video";
-    if (video) console.log(`  ${c.dim(`Recording ${shot.frame} (${shot.motion.duration}s, ${shot.motion.template})…`)}`);
-    const res = await post(video ? "/api/shot/video" : "/api/shot/export", { canvas, shot });
-    if (!res.ok) {
-      console.error(`  ${c.red("✗")} ${shot.frame}: ${((await res.json().catch(() => ({}))) as { error?: string }).error ?? res.statusText}`);
-      process.exitCode = 1;
-      continue;
-    }
-    const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const ext = video ? (res.headers.get("x-shot-ext") ?? "mp4") : "png";
-    const out = path.resolve(values.out && todo.length === 1 ? values.out : path.join("shots", `${slug(canvas)}-${slug(shot.frame)}-${shot.format.replace(":", "x")}${todo.length > 1 ? `-${shot.id}` : ""}.${ext}`));
-    fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, Buffer.from(await res.arrayBuffer()));
-    console.log(`  ${c.green("✓")} ${shot.frame} ${c.dim(`(${shot.format}, ${res.headers.get("x-shot-size") ?? ""})`)} ${path.relative(process.cwd(), out)}`);
-  }
-}

@@ -11,7 +11,6 @@ import {
   CloudDownload,
   GitPullRequest,
   Lock,
-  LayoutGrid,
   LoaderCircle,
   MoreHorizontal,
   Plus,
@@ -23,7 +22,8 @@ import {
   Download,
   Info,
   MessageSquare,
-} from "lucide-react";
+} from "../components/icons";
+import { Mark } from "../components/Mark";
 import { Menu } from "../components/Menu";
 import { Tip } from "../components/controls";
 
@@ -117,11 +117,15 @@ export function HubApp() {
       refresh();
     };
     es.onerror = () => setConnected(false);
-    const poll = setInterval(refresh, 5000); // memory figures
+    // memory figures: only for a window someone can see
+    const poll = setInterval(() => !document.hidden && refresh(), 5000);
+    const shown = () => !document.hidden && refresh();
+    document.addEventListener("visibilitychange", shown);
     return () => {
       scheme.removeEventListener("change", applyTheme);
       es.close();
       clearInterval(poll);
+      document.removeEventListener("visibilitychange", shown);
     };
   }, [refresh]);
 
@@ -220,7 +224,7 @@ export function HubApp() {
   if (quitted)
     return (
       <div className="hub-center" style={{ height: "100%" }}>
-        <img src="/favicon.svg" width={44} height={44} alt="" />
+        <Mark size={44} />
         <div style={{ fontWeight: 600, marginTop: 6 }}>Truecanvas has quit</div>
         <div className="muted">You can close this window. Open it again from your app launcher or with `truecanvas`.</div>
       </div>
@@ -230,8 +234,8 @@ export function HubApp() {
     <div className="hub">
       <header className="tabbar" role="tablist">
         <button role="tab" aria-selected={tab === "dashboard"} className={`hub-tab home-tab${tab === "dashboard" ? " on" : ""}`} onClick={() => setTab("dashboard")}>
-          <LayoutGrid size={14} />
-          <span>Dashboard</span>
+          <Mark size={16} />
+          <span>Projects</span>
         </button>
         <span className="tab-sep" />
         <div className="tab-strip">
@@ -410,12 +414,35 @@ function QuitDialog({ running, onCancel, onQuit }: { running: string[]; onCancel
   );
 }
 
+/** A tab left alone this long unloads its editor (and every frame in it); it comes back when you return. */
+const UNLOAD_TAB_AFTER = 3 * 60_000;
+/** editors with something unsaved in them (a comment or commit being written, a share under way) */
+const busyEditors = new Set<MessageEventSource>();
+window.addEventListener("message", (e: MessageEvent<{ type?: string; busy?: boolean } | null>) => {
+  if (e.data?.type !== "tc:busy" || !e.source || !/^https?:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(e.origin)) return;
+  if (e.data.busy) busyEditors.add(e.source);
+  else busyEditors.delete(e.source);
+});
+/** The desktop app asks before it unloads the hidden window. */
+(window as unknown as { truecanvasBusy: () => boolean }).truecanvasBusy = () => [...document.querySelectorAll("iframe")].some((f) => f.contentWindow && busyEditors.has(f.contentWindow));
+
 function ProjectView({ project, visible, canvas, onRetry }: { project: Project; visible: boolean; canvas?: { canvas: string; at: number }; onRetry: () => void }) {
   const run = project.running!;
+  const [loaded, setLoaded] = useState(visible);
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    if (visible) return setLoaded(true);
+    const t = setInterval(() => {
+      const w = frame.current?.contentWindow;
+      if (!w || busyEditors.has(w)) return;
+      setLoaded(false);
+    }, UNLOAD_TAB_AFTER);
+    return () => clearInterval(t);
+  }, [visible]);
   const src = canvas ? `${run.editor}/?canvas=${encodeURIComponent(canvas.canvas)}` : `${run.editor}/`;
   return (
     <div className="project-view" style={{ display: visible ? "block" : "none" }}>
-      {run.status === "ready" && <iframe key={canvas?.at} title={project.name} src={src} allow="clipboard-read; clipboard-write" />}
+      {run.status === "ready" && (loaded || visible) && <iframe ref={frame} key={canvas?.at} title={project.name} src={src} allow="clipboard-read; clipboard-write" />}
       {run.status === "starting" && (
         <div className="hub-center">
           <LoaderCircle size={22} className="spin-working" />
@@ -535,7 +562,7 @@ function Dashboard({ state, onOpen, refresh }: { state: HubState; onOpen: (p: { 
                   <span className="chip">Folder missing</span>
                 ) : !p.ready ? (
                   <button
-                    className="btn primary sm-btn"
+                    className="btn outline sm-btn"
                     onClick={(e) => {
                       e.stopPropagation();
                       void startJob("/api/hub/setup", { path: p.path });
@@ -994,7 +1021,7 @@ function MemoryChip({ projects, total, hub, onClose }: { projects: Project[]; to
               </div>
             </div>
           )}
-          <p className="mem-note faint">The app is your dev server (next dev or vite), usually the biggest part. Projects you leave alone for 30 minutes stop their app on their own.</p>
+          <p className="mem-note faint">The app is your dev server (next dev or vite), usually the biggest part. Projects you leave alone for 10 minutes stop their app on their own.</p>
         </div>
       )}
     </div>
